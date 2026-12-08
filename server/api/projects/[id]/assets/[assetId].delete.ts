@@ -1,5 +1,7 @@
 import { createError, getRouterParam } from 'h3'
 import { requireProjectOwner } from '~/server/utils/bible-project-access'
+import { parseProjectAssetMetadata } from '~/server/utils/parse-project-asset-metadata'
+import { deleteProjectAssetBlobIfR2 } from '~/server/utils/project-asset-storage'
 import { syncProjectToBibleSafe } from '~/server/utils/sync-project-to-bible'
 
 export default defineEventHandler(async (event) => {
@@ -16,6 +18,9 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 403, message: 'Forbidden' })
   }
 
+  await deleteProjectAssetBlobIfR2(
+    parseProjectAssetMetadata((existing as Record<string, unknown>).metadata)
+  )
   await pb.collection('project_assets').delete(assetId)
   await syncProjectToBibleSafe({
     pb,

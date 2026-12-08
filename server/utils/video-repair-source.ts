@@ -13,6 +13,7 @@ import {
   readVideoRepairMedia,
   saveVideoRepairMedia
 } from '~/server/utils/video-repair-media-store'
+import { readProjectAssetFileBuffer } from '~/server/utils/read-project-asset-file-buffer'
 import { resolveOpenRouterApiKey } from '~/server/utils/server-env'
 
 function bufferToDataUri (data: Buffer, mime: string): string {
@@ -55,24 +56,7 @@ export async function loadProjectAssetVideoBuffer (
   if (String(record.kind || '') !== 'video') {
     throw createError({ statusCode: 400, message: 'Source must be a video asset.' })
   }
-  const file = record.file
-  if (typeof file !== 'string' || !file.length) {
-    throw createError({ statusCode: 404, message: 'That clip has no file attached.' })
-  }
-  let fileUrl: string
-  try {
-    fileUrl = pb.files.getURL(record as never, file)
-  } catch {
-    throw createError({ statusCode: 404, message: 'Could not resolve the source video file.' })
-  }
-  const adminToken = pb.authStore?.token?.trim()
-  const res = await fetch(fileUrl, {
-    headers: adminToken ? { Authorization: `Bearer ${adminToken}` } : {}
-  })
-  if (!res.ok) {
-    throw createError({ statusCode: 502, message: 'Could not read the source video from storage.' })
-  }
-  const data = Buffer.from(await res.arrayBuffer())
+  const { data, mime, filename } = await readProjectAssetFileBuffer(pb, record)
   const max = getVideoRepairMaxBytes()
   if (data.length > max) {
     throw createError({
@@ -80,10 +64,11 @@ export async function loadProjectAssetVideoBuffer (
       message: `Source video is too large (max ${Math.round(max / 1_048_576)}MB).`
     })
   }
-  const mime =
-    (res.headers.get('content-type') || '').split(';')[0]?.trim() ||
-    mimeFromRepairFilename(file)
-  return { data, mime, filename: file }
+  return {
+    data,
+    mime: mime || mimeFromRepairFilename(filename),
+    filename
+  }
 }
 
 export async function stageRemoteVideoUrl (url: string): Promise<{ mediaId: string; mime: string }> {

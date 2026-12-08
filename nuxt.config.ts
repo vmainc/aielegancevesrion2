@@ -79,6 +79,13 @@ export default defineNuxtConfig({
       process.env.NUXT_POCKETBASE_INTERNAL_URL ||
       process.env.POCKETBASE_INTERNAL_URL ||
       pocketbaseProxyTarget,
+    cloudflareAccountId:
+      process.env.NUXT_CLOUDFLARE_ACCOUNT_ID || process.env.CLOUDFLARE_ACCOUNT_ID || '',
+    r2BucketName: process.env.NUXT_R2_BUCKET_NAME || process.env.R2_BUCKET_NAME || '',
+    r2AccessKeyId: process.env.NUXT_R2_ACCESS_KEY_ID || process.env.R2_ACCESS_KEY_ID || '',
+    r2SecretAccessKey:
+      process.env.NUXT_R2_SECRET_ACCESS_KEY || process.env.R2_SECRET_ACCESS_KEY || '',
+    r2Endpoint: process.env.R2_ENDPOINT || '',
     // Public (client + server); prefer VITE_POCKETBASE_URL for VPS /pb proxy setups
     public: {
       pocketbaseUrl: resolvePocketBaseUrlFromEnv()

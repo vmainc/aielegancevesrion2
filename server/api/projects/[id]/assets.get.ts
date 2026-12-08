@@ -1,5 +1,6 @@
 import { createError, getQuery, getRouterParam } from 'h3'
 import { requireProjectOwner } from '~/server/utils/bible-project-access'
+import { filterProductionDriveAssets } from '~/server/utils/filter-production-drive-assets'
 import { listProjectAssetsForProject } from '~/server/utils/list-project-assets-pb'
 import {
   formatPocketBaseRecordError,
@@ -19,6 +20,9 @@ export default defineEventHandler(async (event) => {
   const q = getQuery(event)
   const kind = typeof q.kind === 'string' ? q.kind.trim() : ''
   const kindOk = kind && ['script', 'character', 'storyboard', 'video', 'other'].includes(kind)
+  const driveOnly =
+    q.drive === '1' || q.drive === 'true' || q.production_drive === '1' || q.production_drive === 'true'
+  const folderQuery = typeof q.folder === 'string' ? q.folder : undefined
 
   const mapRows = (rows: unknown[]) => {
     const out: ReturnType<typeof pbRecordToProjectAsset>[] = []
@@ -37,9 +41,15 @@ export default defineEventHandler(async (event) => {
       pb,
       projectId,
       userId,
-      kindOk ? { kind } : undefined
+      kindOk && !driveOnly ? { kind } : undefined
     )
-    return { items: mapRows(items) }
+    let mapped = mapRows(items) as ProjectAsset[]
+    if (driveOnly) {
+      mapped = filterProductionDriveAssets(mapped, {
+        folder: folderQuery !== undefined ? folderQuery : undefined
+      })
+    }
+    return { items: mapped }
   } catch (e: unknown) {
     if (isPocketBaseMissingCollectionError(e)) {
       throw createError({

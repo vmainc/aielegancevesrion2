@@ -17,6 +17,7 @@ import {
   pocketBaseErrorStatus
 } from '~/server/utils/pb-missing-collection-error'
 import { pbRecordToProjectAsset } from '~/server/utils/project-asset-map'
+import { createProjectAssetWithBlob } from '~/server/utils/project-asset-storage'
 import { syncProjectToBibleSafe } from '~/server/utils/sync-project-to-bible'
 import { resolveOpenRouterApiKey } from '~/server/utils/server-env'
 import type { ProjectAssetKind } from '~/types/project-asset'
@@ -121,22 +122,18 @@ export default defineEventHandler(async (event) => {
     suggestedName.replace(/[^a-zA-Z0-9._-]+/g, '_').slice(0, 180) ||
     (isVoiceoverAsset ? 'voiceover.mp3' : isMusicAsset ? 'music.mp3' : 'video.mp4')
 
-  const formData = new FormData()
-  formData.append('owned_by', access.ownerId)
-  formData.append('project', projectId)
-  formData.append('kind', kind)
-  formData.append('title', title.slice(0, 500))
-  formData.append('notes', (notes || 'Ingested from URL').slice(0, 20_000))
-  formData.append('sort_order', '1')
-  if (metadata) {
-    formData.append('metadata', JSON.stringify(metadata))
-  }
-  const uint8 = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer)
-  const blob = new Blob([uint8])
-  formData.append('file', blob, safeFilename)
-
   try {
-    const created = await pb.collection('project_assets').create(formData)
+    const created = await createProjectAssetWithBlob({
+      pb,
+      ownerId: access.ownerId,
+      projectId,
+      kind,
+      title,
+      notes: notes || 'Ingested from URL',
+      metadata,
+      buffer,
+      safeFilename
+    })
     await syncProjectToBibleSafe({
       pb,
       userId: access.ownerId,

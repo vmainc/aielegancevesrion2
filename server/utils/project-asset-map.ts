@@ -1,5 +1,6 @@
 import type PocketBase from 'pocketbase'
 import type { ProjectAsset, ProjectAssetKind } from '~/types/project-asset'
+import { projectAssetR2KeyFromMetadata } from '~/server/utils/project-asset-r2-metadata'
 
 const KINDS: ProjectAssetKind[] = ['script', 'character', 'storyboard', 'video', 'other']
 
@@ -47,17 +48,6 @@ export function pbRecordToProjectAsset (
         ? String((projectRaw as { id: string }).id)
         : ''
 
-  let fileUrl: string | null = null
-  const file = record.file
-  if (typeof file === 'string' && file.length) {
-    try {
-      const raw = pb.files.getURL(record as never, file)
-      fileUrl = toSafeAssetUrl(raw)
-    } catch {
-      fileUrl = null
-    }
-  }
-
   let projectName: string | undefined
   const expand = record.expand as { project?: { name?: string } } | undefined
   if (expand?.project?.name) {
@@ -79,6 +69,21 @@ export function pbRecordToProjectAsset (
     }
   }
 
+  const assetId = String(record.id ?? '')
+
+  let fileUrl: string | null = null
+  const file = record.file
+  if (typeof file === 'string' && file.length) {
+    try {
+      const raw = pb.files.getURL(record as never, file)
+      fileUrl = toSafeAssetUrl(raw)
+    } catch {
+      fileUrl = null
+    }
+  } else if (projectId && assetId && projectAssetR2KeyFromMetadata(metadata)) {
+    fileUrl = `/api/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(assetId)}/media`
+  }
+
   const sceneId =
     relationId(record.scene) ||
     (typeof metadata?.scene_id === 'string' ? metadata.scene_id : '') ||
@@ -93,7 +98,7 @@ export function pbRecordToProjectAsset (
     undefined
 
   return {
-    id: String(record.id ?? ''),
+    id: assetId,
     projectId,
     projectName,
     kind: parseKind(record.kind),

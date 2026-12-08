@@ -1,7 +1,9 @@
 import { readMultipartFormData, createError, getRouterParam } from 'h3'
+import { stampProductionDriveMetadata } from '~/lib/production-drive'
 import { requireProjectOwner } from '~/server/utils/bible-project-access'
 import { formatPocketBaseRecordError, isPocketBaseMissingCollectionError, pocketBaseErrorStatus } from '~/server/utils/pb-missing-collection-error'
 import { pbRecordToProjectAsset } from '~/server/utils/project-asset-map'
+import { createProjectAssetWithBlob } from '~/server/utils/project-asset-storage'
 import { syncProjectToBibleSafe } from '~/server/utils/sync-project-to-bible'
 import type { ProjectAssetKind } from '~/types/project-asset'
 
@@ -27,6 +29,8 @@ export default defineEventHandler(async (event) => {
   let title = ''
   let notes = ''
   let metadataStr = ''
+  let productionDrive = false
+  let folderPath = ''
 
   for (const part of parts) {
     if (!part.name) continue
@@ -45,6 +49,13 @@ export default defineEventHandler(async (event) => {
     }
     if (part.name === 'metadata' && part.data) {
       metadataStr = part.data.toString('utf8').trim()
+    }
+    if (part.name === 'production_drive' && part.data) {
+      const v = part.data.toString('utf8').trim().toLowerCase()
+      productionDrive = v === '1' || v === 'true' || v === 'yes'
+    }
+    if (part.name === 'folder_path' && part.data) {
+      folderPath = part.data.toString('utf8').trim()
     }
   }
 
@@ -85,25 +96,24 @@ export default defineEventHandler(async (event) => {
     }
   }
 
+  if (productionDrive) {
+    metadata = stampProductionDriveMetadata(metadata, folderPath)
+  }
+
   const safeFilename = filename.replace(/[^a-zA-Z0-9._-]+/g, '_').slice(0, 180) || 'upload.png'
 
-  const formData = new FormData()
-  formData.append('owned_by', access.ownerId)
-  formData.append('project', projectId)
-  formData.append('kind', kind)
-  formData.append('title', title.slice(0, 500))
-  formData.append('notes', notes.slice(0, 20_000))
-  // Some legacy PB number validators treat 0 as blank on required fields.
-  formData.append('sort_order', '1')
-  if (metadata) {
-    formData.append('metadata', JSON.stringify(metadata))
-  }
-  const uint8 = fileBuf instanceof Uint8Array ? fileBuf : new Uint8Array(fileBuf)
-  const blob = new Blob([uint8])
-  formData.append('file', blob, safeFilename)
-
   try {
-    const created = await pb.collection('project_assets').create(formData)
+    const created = await createProjectAssetWithBlob({
+      pb,
+      ownerId: access.ownerId,
+      projectId,
+      kind,
+      title,
+      notes,
+      metadata,
+      buffer: fileBuf,
+      safeFilename
+    })
     await syncProjectToBibleSafe({
       pb,
       userId: access.ownerId,

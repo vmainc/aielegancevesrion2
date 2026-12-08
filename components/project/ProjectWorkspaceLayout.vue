@@ -162,12 +162,14 @@ const sectionLabels: Record<string, string> = {
   scenes: 'Scenes',
   storyboard: 'Storyboard',
   video: 'Generated Videos',
+  media: 'Production Drive',
   bible: 'Production Bible',
   review: 'Review Dashboard',
   adapt: 'Adapt to Film'
 }
 
 const toolSections: Array<{ path: string; label: string }> = [
+  { path: 'media', label: 'Production Drive' },
   { path: 'review', label: 'Review Dashboard' },
   { path: 'bible', label: 'Production Bible' }
 ]

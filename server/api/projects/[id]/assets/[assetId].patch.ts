@@ -26,6 +26,8 @@ export default defineEventHandler(async (event) => {
     notes?: string
     metadata?: Record<string, unknown> | null
     sort_order?: number
+    sceneId?: string | null
+    shotId?: string | null
   }>(event)
 
   const patch: Record<string, unknown> = {}
@@ -45,10 +47,33 @@ export default defineEventHandler(async (event) => {
     patch.notes = typeof body.notes === 'string' ? body.notes.slice(0, 20000) : ''
   }
   if (body?.metadata !== undefined) {
-    patch.metadata =
-      body.metadata && typeof body.metadata === 'object' && !Array.isArray(body.metadata)
-        ? body.metadata
-        : null
+    if (body.metadata && typeof body.metadata === 'object' && !Array.isArray(body.metadata)) {
+      const prior = existing.metadata
+      let priorObj: Record<string, unknown> | null = null
+      if (prior && typeof prior === 'object' && !Array.isArray(prior)) {
+        priorObj = prior as Record<string, unknown>
+      } else if (typeof prior === 'string' && prior.trim()) {
+        try {
+          const parsed = JSON.parse(prior) as unknown
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            priorObj = parsed as Record<string, unknown>
+          }
+        } catch {
+          priorObj = null
+        }
+      }
+      patch.metadata = { ...(priorObj || {}), ...body.metadata }
+    } else {
+      patch.metadata = null
+    }
+  }
+  if (body?.sceneId !== undefined) {
+    const sid = typeof body.sceneId === 'string' ? body.sceneId.trim() : ''
+    patch.scene = sid || ''
+  }
+  if (body?.shotId !== undefined) {
+    const shid = typeof body.shotId === 'string' ? body.shotId.trim() : ''
+    patch.shot = shid || ''
   }
   if (body?.sort_order != null) {
     const n = Number(body.sort_order)

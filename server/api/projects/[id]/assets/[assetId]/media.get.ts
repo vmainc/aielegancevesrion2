@@ -1,8 +1,12 @@
+import { GetObjectCommand } from '@aws-sdk/client-s3'
 import { createError, getRequestHeader, getRouterParam } from 'h3'
 import { getAuthenticatedPocketBase } from '~/server/utils/pocketbase'
 import { getPocketBaseUserIdFromRequest } from '~/server/utils/pocketbase-user-token'
 import { assertUserHasProjectAccess } from '~/server/utils/project-access'
 import { pocketBaseErrorStatus } from '~/server/utils/pb-missing-collection-error'
+import { parseProjectAssetMetadata } from '~/server/utils/parse-project-asset-metadata'
+import { projectAssetR2KeyFromMetadata } from '~/server/utils/project-asset-r2-metadata'
+import { getR2Client } from '~/server/utils/r2-client'
 
 const PASSTHROUGH_HEADERS = [
   'content-type',
@@ -47,6 +51,35 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 403, message: 'Forbidden' })
   }
 
+  const metadata = parseProjectAssetMetadata(record.metadata)
+  const r2Key = projectAssetR2KeyFromMetadata(metadata)
+  const range = getRequestHeader(event, 'range') || undefined
+
+  if (r2Key) {
+    const { client, cfg } = getR2Client()
+    const out = await client.send(
+      new GetObjectCommand({
+        Bucket: cfg.bucket,
+        Key: r2Key,
+        ...(range ? { Range: range } : {})
+      })
+    )
+    if (!out.Body) {
+      throw createError({ statusCode: 404, message: 'File not found' })
+    }
+    const outHeaders = new Headers()
+    if (out.ContentType) outHeaders.set('Content-Type', out.ContentType)
+    if (out.ContentLength != null) outHeaders.set('Content-Length', String(out.ContentLength))
+    if (out.ContentRange) outHeaders.set('Content-Range', out.ContentRange)
+    if (out.ETag) outHeaders.set('ETag', out.ETag)
+    if (out.LastModified) outHeaders.set('Last-Modified', out.LastModified.toUTCString())
+    outHeaders.set('Accept-Ranges', 'bytes')
+    outHeaders.set('Access-Control-Allow-Origin', '*')
+    const status = range && out.ContentRange ? 206 : 200
+    const body = await out.Body.transformToByteArray()
+    return new Response(body, { status, headers: outHeaders })
+  }
+
   const file = record.file
   if (typeof file !== 'string' || !file.length) {
     throw createError({ statusCode: 404, message: 'No file on this asset' })
@@ -59,7 +92,6 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, message: 'Could not resolve file URL' })
   }
 
-  const range = getRequestHeader(event, 'range') || undefined
   const adminToken = pb.authStore?.token?.trim()
   const upstreamHeaders: Record<string, string> = {}
   if (adminToken) {

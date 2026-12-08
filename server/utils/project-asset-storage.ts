@@ -1,0 +1,129 @@
+import { createError } from 'h3'
+import type PocketBase from 'pocketbase'
+import {
+  projectAssetR2KeyFromMetadata,
+  stampProjectAssetR2Metadata
+} from '~/server/utils/project-asset-r2-metadata'
+import { isR2Configured } from '~/server/utils/r2-config'
+import { projectAssetR2Key, r2DeleteObject, r2PutObject } from '~/server/utils/r2-client'
+import type { ProjectAssetKind } from '~/types/project-asset'
+
+function mimeFromFilename (filename: string): string {
+  const lower = filename.toLowerCase()
+  if (lower.endsWith('.mp4')) return 'video/mp4'
+  if (lower.endsWith('.webm')) return 'video/webm'
+  if (lower.endsWith('.mov')) return 'video/quicktime'
+  if (lower.endsWith('.png')) return 'image/png'
+  if (lower.endsWith('.webp')) return 'image/webp'
+  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg'
+  if (lower.endsWith('.gif')) return 'image/gif'
+  if (lower.endsWith('.mp3')) return 'audio/mpeg'
+  if (lower.endsWith('.wav')) return 'audio/wav'
+  if (lower.endsWith('.pdf')) return 'application/pdf'
+  if (lower.endsWith('.txt')) return 'text/plain'
+  return 'application/octet-stream'
+}
+
+export function useR2ForNewProjectAssets (): boolean {
+  return isR2Configured()
+}
+
+export type CreateProjectAssetBlobInput = {
+  pb: PocketBase
+  ownerId: string
+  projectId: string
+  kind: ProjectAssetKind
+  title: string
+  notes: string
+  metadata: Record<string, unknown> | null
+  buffer: Buffer
+  safeFilename: string
+}
+
+/** PocketBase row + blob in R2 when configured; otherwise PocketBase file attachment. */
+export async function createProjectAssetWithBlob (
+  input: CreateProjectAssetBlobInput
+): Promise<Record<string, unknown>> {
+  const contentType = mimeFromFilename(input.safeFilename)
+
+  const formData = new FormData()
+  formData.append('owned_by', input.ownerId)
+  formData.append('project', input.projectId)
+  formData.append('kind', input.kind)
+  formData.append('title', input.title.slice(0, 500))
+  formData.append('notes', input.notes.slice(0, 20_000))
+  formData.append('sort_order', '1')
+
+  const useR2 = useR2ForNewProjectAssets()
+
+  if (!useR2) {
+    const uint8 =
+      input.buffer instanceof Uint8Array ? input.buffer : new Uint8Array(input.buffer)
+    formData.append('file', new Blob([uint8], { type: contentType }), input.safeFilename)
+    if (input.metadata) {
+      formData.append('metadata', JSON.stringify(input.metadata))
+    }
+    return (await input.pb.collection('project_assets').create(formData)) as Record<
+      string,
+      unknown
+    >
+  }
+
+  const metaForCreate = stampProjectAssetR2Metadata(input.metadata, {
+    r2Key: '',
+    contentType,
+    bytes: input.buffer.length
+  })
+  formData.append('metadata', JSON.stringify(metaForCreate))
+
+  let created: Record<string, unknown>
+  try {
+    created = (await input.pb.collection('project_assets').create(formData)) as Record<
+      string,
+      unknown
+    >
+  } catch (e) {
+    throw e
+  }
+
+  const assetId = String(created.id ?? '')
+  if (!assetId) {
+    throw createError({ statusCode: 500, message: 'Asset record missing id after create.' })
+  }
+
+  const r2Key = projectAssetR2Key(input.projectId, assetId, input.safeFilename)
+  try {
+    await r2PutObject({
+      key: r2Key,
+      body: input.buffer,
+      contentType
+    })
+  } catch (e) {
+    await input.pb.collection('project_assets').delete(assetId).catch(() => {})
+    throw createError({
+      statusCode: 502,
+      message: e instanceof Error ? e.message : 'Could not save file to object storage.'
+    })
+  }
+
+  const nextMeta = stampProjectAssetR2Metadata(input.metadata, {
+    r2Key,
+    contentType,
+    bytes: input.buffer.length
+  })
+  return (await input.pb.collection('project_assets').update(assetId, {
+    metadata: nextMeta
+  })) as Record<string, unknown>
+}
+
+export async function deleteProjectAssetBlobIfR2 (
+  metadata: Record<string, unknown> | null | undefined
+): Promise<void> {
+  const key = projectAssetR2KeyFromMetadata(metadata)
+  if (!key) return
+  try {
+    await r2DeleteObject(key)
+  } catch {
+    // Best-effort; PocketBase row is still removed.
+  }
+}

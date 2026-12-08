@@ -14,6 +14,23 @@
     </div>
 
     <template v-else>
+      <div class="mb-6">
+        <p class="text-xs font-medium uppercase tracking-wide text-gray-500 mb-2">Quick actions</p>
+        <div class="flex flex-wrap gap-2">
+          <NuxtLink
+            v-for="action in quickActions"
+            :key="action.to"
+            :to="action.to"
+            class="inline-flex items-center px-4 py-2.5 rounded-lg text-sm font-semibold transition-colors"
+            :class="action.primary
+              ? 'bg-primary text-gray-950 hover:bg-primary/90 shadow-sm'
+              : 'border border-gray-300 bg-studio-slate text-gray-800 hover:border-primary/40 hover:bg-gray-50'"
+          >
+            {{ action.label }}
+          </NuxtLink>
+        </div>
+      </div>
+
       <div
         v-if="loadingStats"
         class="rounded-xl border border-primary/20 bg-primary/5 p-8 mb-8"
@@ -78,6 +95,7 @@ const characters = ref<CreativeCharacter[]>([])
 const locationNames = ref<string[]>([])
 const sceneRows = ref<CreativeSceneListItem[]>([])
 const videoCount = ref(0)
+const driveCount = ref(0)
 
 const totalShots = computed(() =>
   sceneRows.value.reduce((n, s) => n + (s.shotCount || 0), 0)
@@ -95,6 +113,40 @@ const directorReady = computed(() => {
 })
 
 const ideaFirst = computed(() => isIdeaFirstWorkflowProject(project.value))
+
+const sceneCount = computed(() => sceneRows.value.length)
+
+const quickActions = computed(() => {
+  const id = projectId.value
+  if (!id) return [] as Array<{ label: string; to: string; primary?: boolean }>
+
+  const actions: Array<{ label: string; to: string; primary?: boolean; cloudOnly?: boolean }> = [
+    {
+      label: 'Generate video',
+      to: `/tools/video-generation?projectId=${encodeURIComponent(id)}`,
+      primary: true,
+      cloudOnly: true
+    },
+    {
+      label: sceneCount.value ? `Scenes (${sceneCount.value})` : 'Scenes',
+      to: `/projects/${id}/scenes`
+    },
+    {
+      label: totalShots.value ? `Storyboard (${totalShots.value})` : 'Storyboard',
+      to: `/projects/${id}/storyboard`
+    },
+    {
+      label: 'Production drive',
+      to: `/projects/${id}/media`,
+      cloudOnly: true
+    }
+  ]
+
+  if (!canLoadCloud.value) {
+    return actions.filter((a) => !a.cloudOnly)
+  }
+  return actions
+})
 
 const sectionCards = computed(() => {
   const cards: Array<{
@@ -162,6 +214,17 @@ const sectionCards = computed(() => {
         : '—',
       statTone: videoCount.value ? 'ready' : 'empty',
       blurb: 'Clips saved to this project. Open to play, reorder, or generate more.'
+    },
+    {
+      path: 'media',
+      title: 'Production Drive',
+      stat: canLoadCloud.value
+        ? driveCount.value
+          ? `${driveCount.value} file${driveCount.value === 1 ? '' : 's'}`
+          : 'Empty folder'
+        : '—',
+      statTone: driveCount.value ? 'ready' : 'empty',
+      blurb: 'Team-shared footage and reference files — upload, organize, and link to shots.'
     }
   ]
 
@@ -174,6 +237,7 @@ async function loadDashboardStats () {
   locationNames.value = []
   sceneRows.value = []
   videoCount.value = 0
+  driveCount.value = 0
   if (!canLoadCloud.value) return
 
   const id = projectId.value
@@ -183,7 +247,7 @@ async function loadDashboardStats () {
   loadingStats.value = true
   try {
     const headers = { Authorization: `Bearer ${token}` }
-    const [charRes, sceneRes, entityRes, videoRes] = await Promise.all([
+    const [charRes, sceneRes, entityRes, videoRes, driveRes] = await Promise.all([
       $fetch<{ characters?: CreativeCharacter[] }>(`/api/projects/${id}/characters`, { headers }),
       $fetch<{ scenes?: CreativeSceneListItem[] }>(`/api/projects/${id}/scenes`, { headers }),
       $fetch<{ entities?: Array<{ type?: string; name?: string; status?: string }> }>(
@@ -192,6 +256,10 @@ async function loadDashboardStats () {
       ).catch(() => ({ entities: [] })),
       $fetch<{ items?: unknown[] }>(`/api/projects/${id}/assets`, {
         query: { kind: 'video' },
+        headers
+      }).catch(() => ({ items: [] })),
+      $fetch<{ items?: unknown[] }>(`/api/projects/${id}/assets`, {
+        query: { drive: '1' },
         headers
       }).catch(() => ({ items: [] }))
     ])
@@ -202,6 +270,7 @@ async function loadDashboardStats () {
       .map((e) => e.name || '')
       .filter(Boolean)
     videoCount.value = videoRes.items?.length ?? 0
+    driveCount.value = driveRes.items?.length ?? 0
   } catch (e: unknown) {
     loadError.value = e instanceof Error ? e.message : 'Could not load project stats'
   } finally {

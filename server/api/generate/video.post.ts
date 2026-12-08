@@ -273,7 +273,8 @@ export default defineEventHandler(async (event) => {
 
   try {
     if (useWaveSpeed && waveSpeedKey) {
-      // Prefer original client paths for public URL rewriting (staged frames /pb).
+      // Use resolved PocketBase URLs for storyboard assets (WaveSpeed cannot fetch Bearer-only /api/projects/.../media).
+      // Staged start-frame refs still pass through resolveReferenceImageUrlForServerFetch unchanged.
       const jobArgs = {
         prompt: promptForJob,
         modelId: model,
@@ -281,8 +282,8 @@ export default defineEventHandler(async (event) => {
         aspectRatio,
         resolution,
         durationSeconds,
-        firstFrameImageUrl: frameImageUrl || resolvedFrame || undefined,
-        lastFrameImageUrl: lastFrameImageUrl || resolvedLastFrame || undefined,
+        firstFrameImageUrl: resolvedFrame || frameImageUrl || undefined,
+        lastFrameImageUrl: resolvedLastFrame || lastFrameImageUrl || undefined,
         generateAudio,
         characterReferenceImageUrls: referenceImageUrls,
         characterReferences: characterReferencesIn,
