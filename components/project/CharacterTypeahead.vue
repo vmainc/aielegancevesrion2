@@ -16,7 +16,7 @@
           <img
             v-if="c.imageUrl"
             :src="c.imageUrl"
-            :alt=""
+            alt=""
             class="w-full h-full object-cover"
           >
           <span
@@ -80,7 +80,7 @@
             <img
               v-if="c.imageUrl"
               :src="c.imageUrl"
-              :alt=""
+              alt=""
               class="w-full h-full object-cover"
             >
             <span
