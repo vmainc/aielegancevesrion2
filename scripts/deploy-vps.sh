@@ -83,8 +83,9 @@ elif [ -n "${DEPLOY_SSH_CMD:-}" ]; then
   eval "$DEPLOY_SSH_CMD"
 else
   echo "==> Restarting PM2 on server: $DEPLOY_PM2_NAME"
-  if $SSH_CMD "$VPS_HOST" "command -v pm2 >/dev/null 2>&1 && pm2 restart $DEPLOY_PM2_NAME" \
-    || $SSH_CMD "$VPS_HOST" "bash -lc 'pm2 restart $DEPLOY_PM2_NAME'"; then
+  RESTART_REMOTE="cd $VPS_PATH && set -a && [ -f .env ] && source .env; set +a; pm2 restart $DEPLOY_PM2_NAME --update-env"
+  if $SSH_CMD "$VPS_HOST" "command -v pm2 >/dev/null 2>&1 && $RESTART_REMOTE" \
+    || $SSH_CMD "$VPS_HOST" "bash -lc '$RESTART_REMOTE'"; then
     echo "==> PM2 restart OK — hard-refresh https://aifilmstud.io (private window if needed)."
   else
     echo "WARN: Could not pm2 restart over SSH. On the VPS run:"
@@ -95,6 +96,7 @@ fi
 
 echo ""
 echo "==> Reminder: VPS .env should mirror deploy/vps.env.example (PB URL, INTERNAL_URL, admin, OpenRouter, Atlas Cloud)."
+echo "    Large Production Drive uploads need R2 on the server: npm run verify:r2 && npm run sync:r2-env-vps (see docs/R2-large-uploads.md)."
 echo "    PocketBase admin UI allowed origins: include https://aifilmstud.io (see pocketbase/README.md)."
 echo "    If live shows “creative_projects collection is missing”, from your Mac run:"
 echo "      POCKETBASE_URL=$NUXT_PUBLIC_POCKETBASE_URL POCKETBASE_ADMIN_EMAIL=... POCKETBASE_ADMIN_PASSWORD=... npm run setup-db"

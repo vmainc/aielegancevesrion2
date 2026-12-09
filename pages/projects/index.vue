@@ -18,7 +18,7 @@
 
     <div v-if="!clientReady" class="text-gray-600 py-12">Loading projects…</div>
 
-    <div v-else-if="projects.length === 0" class="rounded-xl border border-dashed border-gray-300 bg-gray-50 p-10 text-center">
+    <div v-else-if="sortedProjects.length === 0" class="rounded-xl border border-dashed border-gray-300 bg-gray-50 p-10 text-center">
       <p class="text-gray-700 mb-2 font-medium">No projects yet</p>
       <p class="text-sm text-gray-500 mb-6">
         Start with a single click — you can tune aspect ratio and goal under “More options” if you want.
@@ -33,7 +33,7 @@
     </div>
 
     <ul v-else class="grid gap-4 sm:grid-cols-2">
-      <li v-for="p in projects" :key="p.id">
+      <li v-for="p in sortedProjects" :key="p.id">
         <NuxtLink
           :to="`/projects/${p.id}/home`"
           class="block rounded-xl border border-gray-200 bg-studio-slate shadow-sm hover:border-primary/50 hover:bg-gray-50 transition-all p-5 h-full"
@@ -199,8 +199,10 @@ import { projectCreateLandingPath } from '~/lib/project-workflow'
 import { writeSessionWorkflow } from '~/lib/project-workflow-mode'
 import { projectSynopsisPreview } from '~/lib/format-stored-concept'
 import type { ProjectAspectRatio, ProjectGoal, ProjectWorkflowMode } from '~/types/creative-project'
+import { sortCreativeProjectsByLastWorked } from '~/lib/sort-creative-projects'
 
 const { projects, clientReady, registerImportedProject } = useCreativeProject()
+const sortedProjects = computed(() => sortCreativeProjectsByLastWorked(projects.value))
 const { isAuthenticated, getAuthToken } = useAuth()
 const toast = useToast()
 

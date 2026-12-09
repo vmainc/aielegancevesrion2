@@ -25,17 +25,27 @@
       {{ compactHelpText }}
     </p>
 
-    <div
+    <button
       v-if="previewUrl"
-      class="rounded-lg border border-gray-200 overflow-hidden bg-gray-100 shrink-0"
+      type="button"
+      class="rounded-lg border border-gray-200 overflow-hidden bg-gray-100 shrink-0 cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
       :class="compact ? 'w-20 h-20' : 'w-28 h-28'"
+      :title="`Expand ${titleLabel}`"
+      :aria-label="`Expand ${titleLabel} preview`"
+      @click="openPreview"
     >
       <img
         :src="previewUrl"
         :alt="`${titleLabel} preview`"
-        class="w-full h-full object-cover"
+        class="w-full h-full object-cover pointer-events-none"
       >
-    </div>
+    </button>
+
+    <ImageLightbox
+      v-model:open="previewOpen"
+      :items="previewLightboxItems"
+      :start-index="0"
+    />
 
     <div class="space-y-3">
       <div class="flex flex-wrap gap-2">
@@ -143,6 +153,7 @@ import { firstImageUrlFromGenerateResponse } from '~/lib/image-blob-client'
 import { parseVideoStartFrameRef } from '~/lib/video-start-frame-ref'
 import { pocketBaseBearerHeaders } from '~/lib/pocketbase-auth-headers'
 import { ensureVideoStartFrameUrl, uploadVideoStartFrameFile } from '~/lib/video-start-frame-upload'
+import ImageLightbox, { type ImageLightboxItem } from '~/components/ImageLightbox.vue'
 
 const PB_ID = /^[a-z0-9]{15}$/
 
@@ -262,6 +273,18 @@ const bibleProjectRef = computed(() => props.bibleProjectId || '')
 const productionBible = useProductionBible(bibleProjectRef)
 
 const previewUrl = computed(() => props.frameImageUrl || null)
+const previewOpen = ref(false)
+
+const previewLightboxItems = computed((): ImageLightboxItem[] => {
+  const src = previewUrl.value
+  if (!src) return []
+  return [{ src, title: titleLabel.value }]
+})
+
+function openPreview () {
+  if (!previewUrl.value) return
+  previewOpen.value = true
+}
 
 onMounted(async () => {
   const current = props.frameImageUrl

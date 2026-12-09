@@ -7,8 +7,25 @@
       <span
         v-for="c in selectedCharacters"
         :key="c.id"
-        class="inline-flex items-center gap-1 max-w-full pl-2 pr-1 py-0.5 rounded-md bg-gray-100 text-gray-900 text-xs font-medium"
+        class="inline-flex items-center gap-1.5 max-w-full pl-1 pr-1 py-0.5 rounded-md bg-gray-100 text-gray-900 text-xs font-medium"
       >
+        <span
+          class="shrink-0 w-7 h-7 rounded-md overflow-hidden bg-gray-200 border border-gray-300/80 flex items-center justify-center"
+          aria-hidden="true"
+        >
+          <img
+            v-if="c.imageUrl"
+            :src="c.imageUrl"
+            :alt=""
+            class="w-full h-full object-cover"
+          >
+          <span
+            v-else
+            class="text-[10px] font-semibold text-gray-500 uppercase"
+          >
+            {{ avatarInitials(c.name) }}
+          </span>
+        </span>
         <span class="truncate">{{ c.name }}</span>
         <button
           type="button"
@@ -55,7 +72,26 @@
         @pointerdown.prevent.stop="add(c.id)"
         @mouseenter="highlightIndex = i"
       >
-        <span class="truncate font-medium">{{ c.name }}</span>
+        <span class="flex items-center gap-2 min-w-0">
+          <span
+            class="shrink-0 w-8 h-8 rounded-md overflow-hidden bg-gray-100 border border-gray-200 flex items-center justify-center"
+            aria-hidden="true"
+          >
+            <img
+              v-if="c.imageUrl"
+              :src="c.imageUrl"
+              :alt=""
+              class="w-full h-full object-cover"
+            >
+            <span
+              v-else
+              class="text-[10px] font-semibold text-gray-500 uppercase"
+            >
+              {{ avatarInitials(c.name) }}
+            </span>
+          </span>
+          <span class="truncate font-medium">{{ c.name }}</span>
+        </span>
         <span v-if="c.badge" class="shrink-0 text-[10px] uppercase tracking-wide text-gray-500">
           {{ c.badge }}
         </span>
@@ -86,6 +122,8 @@
 export type CharacterTypeaheadOption = {
   id: string
   name: string
+  /** Headshot / identity plate for chips and suggestions (cast picker). */
+  imageUrl?: string | null
   /** Shown in empty-query suggestions (e.g. scene matches). */
   suggested?: boolean
   badge?: string
@@ -122,6 +160,13 @@ const query = ref('')
 const menuOpen = ref(false)
 const highlightIndex = ref(0)
 const listboxId = computed(() => `${props.inputId}-listbox`)
+
+function avatarInitials (name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (!parts.length) return '?'
+  if (parts.length === 1) return parts[0].slice(0, 2)
+  return `${parts[0][0] || ''}${parts[1][0] || ''}`
+}
 
 const selectedSet = computed(() => new Set(props.modelValue))
 

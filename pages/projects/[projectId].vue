@@ -11,7 +11,7 @@
 
 <script setup lang="ts">
 const route = useRoute()
-const { getById, clientReady, registerImportedProject } = useCreativeProject()
+const { getById, clientReady, registerImportedProject, touchProjectLastWorked } = useCreativeProject()
 const { getAuthToken } = useAuth()
 
 const projectId = computed(() => {
@@ -75,6 +75,14 @@ watch(
       if (signal.aborted || isAbortLike(e)) return
       /* not found or forbidden — layout shows missing project */
     }
+  },
+  { immediate: true }
+)
+
+watch(
+  projectId,
+  (id) => {
+    if (id) touchProjectLastWorked(id)
   },
   { immediate: true }
 )

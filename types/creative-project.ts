@@ -60,6 +60,8 @@ export interface CreativeProject {
   conceptNotes: string
   createdAt: string
   updatedAt: string
+  /** Last time someone opened or worked in this project (when PocketBase field is set). */
+  lastWorkedAt?: string
   /** Present when loaded from PocketBase (script import or API). */
   source?: ProjectSource
   /** Owner or shared member when loaded from API. */

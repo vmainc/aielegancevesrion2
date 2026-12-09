@@ -5,6 +5,7 @@ import { pbRecordToCreativeProject } from '~/server/utils/creative-project-map'
 import { isPocketBaseMissingCollectionError, pocketBaseErrorStatus } from '~/server/utils/pb-missing-collection-error'
 import { pbRecordOwnerId } from '~/server/utils/pb-record-owner'
 import { listSharedProjectIdsForUser } from '~/server/utils/project-access'
+import { sortCreativeProjectsByLastWorked } from '~/lib/sort-creative-projects'
 
 async function listCreativeProjectsRecords (
   pb: Awaited<ReturnType<typeof getAuthenticatedPocketBase>>
@@ -54,7 +55,7 @@ export default defineEventHandler(async (event) => {
     const [ownedItems, sharedProjectIds] = await Promise.all([
       pb.collection('creative_projects').getFullList({
         filter: `owned_by = "${userId}"`,
-        sort: '-created',
+        sort: '-updated',
         requestKey: `creative_my_${userId}`
       }),
       sharedIds.size
@@ -64,7 +65,7 @@ export default defineEventHandler(async (event) => {
               : sharedIds.size <= 20
                 ? [...sharedIds].map(id => `id = "${id}"`).join(' || ')
                 : undefined,
-            sort: '-created',
+            sort: '-updated',
             requestKey: `creative_shared_${userId}`
           }).catch(() => [])
         : Promise.resolve([])
@@ -99,8 +100,7 @@ export default defineEventHandler(async (event) => {
       }
     }
 
-    items.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
-    return { items }
+    return { items: sortCreativeProjectsByLastWorked(items) }
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e)
     const status = pocketBaseErrorStatus(e)
@@ -120,9 +120,8 @@ export default defineEventHandler(async (event) => {
         const items = all
           .map(rec => mapProjectWithRole(rec, userId, sharedIds))
           .filter((p): p is NonNullable<typeof p> => p !== null)
-        items.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
         return {
-          items,
+          items: sortCreativeProjectsByLastWorked(items),
           warning:
             'creative_projects PocketBase filter failed (400); listed your projects using an in-memory filter. Run node scripts/add-fields-to-collections.js if the schema is out of date.'
         }

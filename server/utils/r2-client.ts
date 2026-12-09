@@ -6,6 +6,7 @@ import {
   PutObjectCommand,
   S3Client
 } from '@aws-sdk/client-s3'
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { getR2Config, type R2Config } from '~/server/utils/r2-config'
 
 let cached: { key: string; client: S3Client; cfg: R2Config } | null = null
@@ -84,13 +85,45 @@ export async function r2HeadObject (
   key: string,
   runtimeConfig?: Parameters<typeof getR2Config>[0]
 ): Promise<boolean> {
+  const meta = await r2HeadObjectMeta(key, runtimeConfig)
+  return meta.exists
+}
+
+export async function r2HeadObjectMeta (
+  key: string,
+  runtimeConfig?: Parameters<typeof getR2Config>[0]
+): Promise<{
+  exists: boolean
+  contentLength?: number
+  contentType?: string
+}> {
   const { client, cfg } = getR2Client(runtimeConfig)
   try {
-    await client.send(new HeadObjectCommand({ Bucket: cfg.bucket, Key: key }))
-    return true
+    const out = await client.send(new HeadObjectCommand({ Bucket: cfg.bucket, Key: key }))
+    return {
+      exists: true,
+      contentLength: out.ContentLength,
+      contentType: out.ContentType
+    }
   } catch {
-    return false
+    return { exists: false }
   }
+}
+
+/** Browser uploads large files straight to R2 (bypasses app server body limits). */
+export async function r2PresignedPutUrl (opts: {
+  key: string
+  contentType: string
+  expiresInSeconds?: number
+  runtimeConfig?: Parameters<typeof getR2Config>[0]
+}): Promise<string> {
+  const { client, cfg } = getR2Client(opts.runtimeConfig)
+  const command = new PutObjectCommand({
+    Bucket: cfg.bucket,
+    Key: opts.key,
+    ContentType: opts.contentType
+  })
+  return getSignedUrl(client, command, { expiresIn: opts.expiresInSeconds ?? 3600 })
 }
 
 export async function r2DeleteObject (

@@ -28,6 +28,92 @@ export function useR2ForNewProjectAssets (): boolean {
   return isR2Configured()
 }
 
+/** Max single-object size for direct browser → R2 uploads (5 GiB). */
+export const PROJECT_ASSET_DIRECT_UPLOAD_MAX_BYTES = 5 * 1024 * 1024 * 1024
+
+export type CreateProjectAssetRecordInput = {
+  pb: PocketBase
+  ownerId: string
+  projectId: string
+  kind: ProjectAssetKind
+  title: string
+  notes: string
+  metadata: Record<string, unknown> | null
+  safeFilename: string
+  expectedBytes: number
+}
+
+/** PocketBase row only — blob uploaded separately to R2, then completed via API. */
+export async function createProjectAssetRecordForDirectR2 (
+  input: CreateProjectAssetRecordInput
+): Promise<{ record: Record<string, unknown>; r2Key: string; contentType: string }> {
+  if (!useR2ForNewProjectAssets()) {
+    throw createError({
+      statusCode: 503,
+      message: 'Direct upload requires R2. Configure R2 on the server or use smaller files.'
+    })
+  }
+  if (input.expectedBytes > PROJECT_ASSET_DIRECT_UPLOAD_MAX_BYTES) {
+    throw createError({
+      statusCode: 413,
+      message: `File is too large (max ${Math.round(PROJECT_ASSET_DIRECT_UPLOAD_MAX_BYTES / (1024 ** 3))} GB).`
+    })
+  }
+
+  const contentType = mimeFromFilename(input.safeFilename)
+
+  const formData = new FormData()
+  formData.append('owned_by', input.ownerId)
+  formData.append('project', input.projectId)
+  formData.append('kind', input.kind)
+  formData.append('title', input.title.slice(0, 500))
+  formData.append('notes', input.notes.slice(0, 20_000))
+  formData.append('sort_order', '1')
+
+  const created = (await input.pb.collection('project_assets').create(formData)) as Record<
+    string,
+    unknown
+  >
+  const assetId = String(created.id ?? '')
+  if (!assetId) {
+    throw createError({ statusCode: 500, message: 'Asset record missing id after create.' })
+  }
+
+  const r2Key = projectAssetR2Key(input.projectId, assetId, input.safeFilename)
+  const pendingMeta = stampProjectAssetR2Metadata(input.metadata, {
+    r2Key,
+    contentType,
+    bytes: input.expectedBytes
+  })
+  pendingMeta.r2_upload_pending = true
+
+  const record = (await input.pb.collection('project_assets').update(assetId, {
+    metadata: pendingMeta
+  })) as Record<string, unknown>
+
+  return { record, r2Key, contentType }
+}
+
+export async function finalizeProjectAssetDirectR2Upload (input: {
+  pb: PocketBase
+  assetId: string
+  projectId: string
+  r2Key: string
+  metadata: Record<string, unknown> | null
+  contentType: string
+  bytes: number
+}): Promise<Record<string, unknown>> {
+  const nextMeta = stampProjectAssetR2Metadata(input.metadata, {
+    r2Key: input.r2Key,
+    contentType: input.contentType,
+    bytes: input.bytes
+  })
+  delete nextMeta.r2_upload_pending
+  return (await input.pb.collection('project_assets').update(input.assetId, {
+    metadata: nextMeta
+  })) as Record<string, unknown>
+}
+
 export type CreateProjectAssetBlobInput = {
   pb: PocketBase
   ownerId: string

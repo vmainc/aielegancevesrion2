@@ -2,7 +2,10 @@
   <div class="space-y-5">
   <div
     class="rounded-xl border-2 border-dashed transition-colors p-6 sm:p-8 text-center"
-    :class="dragOver ? 'border-primary bg-primary/5' : 'border-gray-300 bg-gray-50/80'"
+    :class="[
+      dragOver ? 'border-primary bg-primary/5' : 'border-gray-300 bg-gray-50/80',
+      uploadBusy ? 'opacity-60 pointer-events-none' : ''
+    ]"
     @dragenter.prevent="dragOver = true"
     @dragover.prevent="dragOver = true"
     @dragleave.prevent="dragOver = false"
@@ -11,8 +14,9 @@
     <p class="text-sm font-medium text-gray-900 mb-1">Drop footage, stills, or masters here</p>
     <p class="text-xs text-gray-500 mb-4">
       Team-shared project storage
-      <span v-if="r2Ready" class="text-primary">· cloud backup enabled</span>
-      <span v-else>· saved to project disk until R2 is configured</span>
+      <span v-if="r2DirectUpload" class="text-primary">· large files upload direct to cloud (up to 5 GB each)</span>
+      <span v-else-if="r2Ready" class="text-primary">· cloud backup enabled</span>
+      <span v-else>· max ~100 MB per file until R2 is configured on the server</span>
     </p>
     <div class="flex flex-wrap justify-center gap-2">
       <label
@@ -35,7 +39,44 @@
         New folder
       </button>
     </div>
-    <p v-if="uploadSummary" class="mt-3 text-xs text-gray-600">{{ uploadSummary }}</p>
+    <p v-if="uploadSummary && !uploadBusy" class="mt-3 text-xs text-gray-600">{{ uploadSummary }}</p>
+  </div>
+
+  <div
+    v-if="uploadBusy && uploadProgress"
+    class="rounded-xl border border-primary/35 bg-studio-slate p-5 shadow-sm space-y-4"
+    role="status"
+    aria-live="polite"
+    aria-busy="true"
+  >
+    <FilmReelLoader
+      size="sm"
+      :label="uploadProgress.phase === 'processing' ? 'Saving to project' : 'Uploading to production drive'"
+      :sub-label="`File ${uploadProgress.fileIndex} of ${uploadProgress.fileCount}`"
+    />
+    <p class="text-sm font-medium text-gray-900 truncate" :title="uploadProgress.fileName">
+      {{ uploadProgress.fileName }}
+    </p>
+    <div class="space-y-2">
+      <div class="flex flex-wrap justify-between gap-2 text-xs text-gray-600">
+        <span>Overall progress</span>
+        <span>
+          {{ uploadPercent }}%
+          · {{ formatByteCount(uploadProgress.bytesDone) }} / {{ formatByteCount(uploadProgress.bytesTotal) }}
+        </span>
+      </div>
+      <div class="h-2.5 rounded-full bg-gray-200 overflow-hidden">
+        <div
+          class="h-full bg-primary transition-[width] duration-200 ease-out"
+          :style="{ width: `${uploadPercent}%` }"
+        />
+      </div>
+      <div class="flex flex-wrap justify-between gap-2 text-xs text-gray-500">
+        <span v-if="uploadProgress.phase === 'processing'">Finishing save on server…</span>
+        <span v-else>Sending file data…</span>
+        <span class="font-medium text-gray-700">{{ uploadEtaLabel }}</span>
+      </div>
+    </div>
   </div>
 
   <nav v-if="folderSegments.length" class="flex flex-wrap items-center gap-1 text-sm text-gray-600">
@@ -213,10 +254,13 @@ import {
   assetsInDriveFolder,
   childFolderNames,
   driveAssetMediaKind,
+  formatByteCount,
   formatDriveBytes,
+  formatUploadEta,
   normalizeDriveFolderPath,
   stampProductionDriveMetadata
 } from '~/lib/production-drive'
+import { uploadProjectDriveAssetBatch, type DriveUploadProgress } from '~/lib/upload-project-drive-asset'
 import { appendPlaybackAccessToken } from '~/lib/project-asset-playback-url'
 import { formatApiFetchError } from '~/lib/format-api-fetch-error'
 import type { CreativeSceneListItem } from '~/types/creative-scene'
@@ -237,9 +281,12 @@ const allDriveItems = ref<ProjectAsset[]>([])
 const currentFolder = ref('')
 const dragOver = ref(false)
 const uploadSummary = ref('')
+const uploadProgress = ref<DriveUploadProgress | null>(null)
+const uploadStartedAt = ref(0)
 const deletingId = ref('')
 const movingId = ref('')
 const r2Ready = ref(false)
+const r2DirectUpload = ref(false)
 
 const scenes = ref<CreativeSceneListItem[]>([])
 const shotsByScene = ref<Record<string, CreativeShot[]>>({})
@@ -248,6 +295,28 @@ const linkAsset = ref<ProjectAsset | null>(null)
 const linkSceneId = ref('')
 const linkShotId = ref('')
 const linkSaving = ref(false)
+
+const uploadBusy = computed(() => uploadProgress.value !== null)
+
+const uploadPercent = computed(() => {
+  const p = uploadProgress.value
+  if (!p?.bytesTotal) return 0
+  return Math.min(100, Math.round((p.bytesDone / p.bytesTotal) * 100))
+})
+
+const uploadEtaLabel = computed(() => {
+  const p = uploadProgress.value
+  if (!p || !uploadStartedAt.value) return formatUploadEta(null)
+  const elapsed = (Date.now() - uploadStartedAt.value) / 1000
+  if (elapsed < 2 || p.bytesDone < 64 * 1024) return formatUploadEta(null)
+  const rate = p.bytesDone / elapsed
+  if (rate <= 0) return formatUploadEta(null)
+  const remaining = (p.bytesTotal - p.bytesDone) / rate
+  if (p.phase === 'processing' && p.bytesDone >= p.bytesTotal * 0.99) {
+    return 'Almost done…'
+  }
+  return formatUploadEta(remaining)
+})
 
 const authTokenState = ref(0)
 watch(
@@ -322,8 +391,12 @@ async function fetchDrive () {
       headers: { Authorization: `Bearer ${token}` }
     })
     allDriveItems.value = res.items || []
-    const cfg = await $fetch<{ configured?: boolean }>('/api/storage/r2-status').catch(() => ({}))
+    const cfg = await $fetch<{ configured?: boolean; directUpload?: boolean }>(
+      '/api/storage/r2-status',
+      { headers: { Authorization: `Bearer ${token}` } }
+    ).catch(() => ({}))
     r2Ready.value = Boolean(cfg.configured)
+    r2DirectUpload.value = Boolean(cfg.directUpload)
   } catch (e: unknown) {
     loadError.value = formatApiFetchError(e, 'Could not load production drive.')
   } finally {
@@ -355,7 +428,7 @@ async function ensureShotsForScene (sceneId: string) {
 
 async function uploadFiles (files: FileList | File[]) {
   const list = Array.from(files)
-  if (!list.length || !props.projectId) return
+  if (!list.length || !props.projectId || uploadBusy.value) return
   await initAuth()
   const token = getAuthToken()
   if (!token) {
@@ -363,35 +436,42 @@ async function uploadFiles (files: FileList | File[]) {
     return
   }
 
-  let ok = 0
-  let fail = 0
-  uploadSummary.value = `Uploading ${list.length} file${list.length === 1 ? '' : 's'}…`
-
-  for (const file of list) {
-    const title = file.name.replace(/\.[^.]+$/, '').slice(0, 200) || file.name.slice(0, 200)
-    const fd = new FormData()
-    fd.append('file', file, file.name)
-    fd.append('kind', 'other')
-    fd.append('title', title)
-    fd.append('production_drive', '1')
-    fd.append('folder_path', normalizeDriveFolderPath(currentFolder.value))
-    try {
-      await $fetch(`/api/projects/${props.projectId}/assets/upload`, {
-        method: 'POST',
-        body: fd,
-        headers: { Authorization: `Bearer ${token}` }
-      })
-      ok++
-    } catch {
-      fail++
-    }
+  uploadSummary.value = ''
+  uploadStartedAt.value = Date.now()
+  const bytesTotal = list.reduce((n, f) => n + f.size, 0)
+  uploadProgress.value = {
+    fileLoaded: 0,
+    fileTotal: list[0]?.size ?? 0,
+    fileName: list[0]?.name ?? '',
+    fileIndex: 1,
+    fileCount: list.length,
+    phase: 'uploading',
+    bytesDone: 0,
+    bytesTotal
   }
 
-  uploadSummary.value =
-    fail === 0
-      ? `Uploaded ${ok} file${ok === 1 ? '' : 's'}.`
-      : `Uploaded ${ok}; ${fail} failed (size limit or network).`
-  await fetchDrive()
+  try {
+    const { ok, fail, lastError } = await uploadProjectDriveAssetBatch({
+      projectId: props.projectId,
+      token,
+      files: list,
+      folderPath: normalizeDriveFolderPath(currentFolder.value),
+      directUpload: r2DirectUpload.value,
+      onProgress: (p) => {
+        uploadProgress.value = p
+      }
+    })
+    uploadSummary.value =
+      fail === 0
+        ? `Uploaded ${ok} file${ok === 1 ? '' : 's'}.`
+        : `Uploaded ${ok}; ${fail} failed (size limit or network).`
+    if (fail === 0) toast.showToast('Upload complete.', 'success')
+    else toast.showToast(lastError || uploadSummary.value, 'error')
+    await fetchDrive()
+  } finally {
+    uploadProgress.value = null
+    uploadStartedAt.value = 0
+  }
 }
 
 function onFileInput (ev: Event) {

@@ -30,6 +30,7 @@ type PbProjectRecord = {
   target_duration_seconds?: number
   created?: string
   updated?: string
+  last_worked_at?: string
 }
 
 /** Flatten director bible for AI prompts (synopsis / scene / cast enrichment). */
@@ -107,6 +108,10 @@ export function pbRecordToCreativeProject (
     continuityLastIssues: r.continuity_last_issues || '',
     createdAt: r.created || new Date().toISOString(),
     updatedAt: r.updated || new Date().toISOString(),
+    lastWorkedAt:
+      typeof r.last_worked_at === 'string' && r.last_worked_at.trim()
+        ? r.last_worked_at
+        : undefined,
     source: 'pocketbase',
     accessRole: options?.accessRole
   }

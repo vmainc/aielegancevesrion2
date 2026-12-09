@@ -1,5 +1,7 @@
 import { getCurrentInstance, onMounted } from 'vue'
 import { applyClientWorkflowOverlay, initialConceptNotesForWorkflow, writeSessionWorkflow } from '~/lib/project-workflow-mode'
+import { sortCreativeProjectsByLastWorked } from '~/lib/sort-creative-projects'
+import { scheduleProjectLastWorkedTouch } from '~/lib/project-last-worked'
 import type { CreativeProject, ProjectAspectRatio, ProjectGoal, ProjectWorkflowMode } from '~/types/creative-project'
 
 const PB_ID = /^[a-z0-9]{15}$/
@@ -31,10 +33,10 @@ export function useCreativeProject () {
       const recentPb = projects.value.filter(
         p => p.source === 'pocketbase' && !serverIds.has(p.id)
       )
-      projects.value = [
+      projects.value = sortCreativeProjectsByLastWorked([
         ...res.items.map((item) => applyClientWorkflowOverlay(item)),
         ...recentPb.map(p => applyClientWorkflowOverlay(p))
-      ]
+      ])
       hydrated.value = true
     } catch (e: unknown) {
       const msg =
@@ -85,17 +87,31 @@ export function useCreativeProject () {
     })
     const project = applyClientWorkflowOverlay(res.project)
     writeSessionWorkflow(project.id, project.workflowMode ?? 'import')
-    projects.value = [project, ...projects.value.filter(p => p.id !== project.id)]
+    projects.value = sortCreativeProjectsByLastWorked([
+      project,
+      ...projects.value.filter(p => p.id !== project.id)
+    ])
     hydrated.value = true
     return project
   }
 
+  const mergeProjectInList = (p: CreativeProject) => {
+    const next = applyClientWorkflowOverlay(p)
+    const without = projects.value.filter(x => x.id !== p.id)
+    projects.value = sortCreativeProjectsByLastWorked([next, ...without])
+    return next
+  }
+
   const registerImportedProject = (p: CreativeProject) => {
     hydrated.value = true
-    const next = applyClientWorkflowOverlay(p)
+    const next = mergeProjectInList(p)
     writeSessionWorkflow(next.id, next.workflowMode ?? 'import')
-    const without = projects.value.filter(x => x.id !== p.id)
-    projects.value = [next, ...without]
+  }
+
+  const touchProjectLastWorked = (id: string) => {
+    scheduleProjectLastWorkedTouch(id, () => auth.getAuthToken(), (project) => {
+      mergeProjectInList(project)
+    })
   }
 
   const updateProject = async (
@@ -140,7 +156,7 @@ export function useCreativeProject () {
       if (patch.workflowMode) writeSessionWorkflow(id, merged.workflowMode)
       const copy = [...projects.value]
       copy[idx] = merged
-      projects.value = copy
+      projects.value = sortCreativeProjectsByLastWorked(copy)
     } catch (e) {
       console.error('updateProject API failed', e)
       throw e
@@ -218,6 +234,7 @@ export function useCreativeProject () {
     clientReady,
     hydrate,
     loadServerProjects,
+    touchProjectLastWorked,
     getById,
     createProject,
     registerImportedProject,

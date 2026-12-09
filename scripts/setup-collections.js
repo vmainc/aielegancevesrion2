@@ -243,6 +243,11 @@ async function createCollections(adminEmail, adminPassword) {
             name: 'adapt_to_film',
             type: 'json',
             required: false
+          },
+          {
+            name: 'last_worked_at',
+            type: 'date',
+            required: false
           }
         ]
       };

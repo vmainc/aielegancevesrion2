@@ -151,6 +151,13 @@ async function addFieldsToCollections(adminEmail, adminPassword) {
         console.log('  ✓ adapt_to_film exists');
       }
 
+      if (!fieldExists(col, 'last_worked_at')) {
+        fieldsToAdd.push({ name: 'last_worked_at', type: 'date', required: false });
+        console.log('  ➕ Will add: last_worked_at (date)');
+      } else {
+        console.log('  ✓ last_worked_at exists');
+      }
+
       // Ensure workflow_mode select includes adapt
       let schemaForAdd = currentSchema
       const workflowField = currentSchema.find((f) => f?.name === 'workflow_mode');

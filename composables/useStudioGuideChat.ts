@@ -19,6 +19,7 @@ import {
   type StudioGuideChatMessage,
   type StudioGuideChatStore
 } from '~/lib/studio-guide'
+import { sortCreativeProjectsByLastWorked } from '~/lib/sort-creative-projects'
 import type { CreativeProject } from '~/types/creative-project'
 
 /**
@@ -52,7 +53,7 @@ export function useStudioGuideChat () {
   )
 
   const recentProjects = computed(() =>
-    projects.value
+    sortCreativeProjectsByLastWorked(projects.value)
       .filter((p) => isCloudProjectId(p.id))
       .slice(0, 4)
       .map((p) => ({ id: p.id, name: p.name }))

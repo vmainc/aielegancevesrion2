@@ -1479,6 +1479,7 @@ const characterTypeaheadOptions = computed<CharacterTypeaheadOption[]>(() =>
   projectCharacterOptions.value.map(c => ({
     id: c.id,
     name: c.name,
+    imageUrl: (c.portraitUrl || c.plateUrls?.[0] || '').trim() || null,
     suggested: c.inScene,
     badge: c.inScene
       ? (panelPrefill.value?.sceneId ? 'In scene' : 'In prompt')

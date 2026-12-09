@@ -77,12 +77,29 @@ export function driveAssetMediaKind (
   return 'file'
 }
 
-export function formatDriveBytes (metadata: Record<string, unknown> | null): string {
-  const raw = metadata?.size_bytes
-  const n = typeof raw === 'number' ? raw : Number(raw)
+export function formatByteCount (n: number): string {
   if (!Number.isFinite(n) || n < 0) return ''
   if (n < 1024) return `${n} B`
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`
   if (n < 1024 * 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`
   return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`
+}
+
+export function formatDriveBytes (metadata: Record<string, unknown> | null): string {
+  const raw = metadata?.size_bytes
+  const n = typeof raw === 'number' ? raw : Number(raw)
+  return formatByteCount(n)
+}
+
+export function formatUploadEta (seconds: number | null): string {
+  if (seconds === null || !Number.isFinite(seconds) || seconds < 0) return 'Calculating time left…'
+  if (seconds < 5) return 'Almost done…'
+  const s = Math.ceil(seconds)
+  if (s < 60) return `About ${s} sec left`
+  const m = Math.floor(s / 60)
+  const r = s % 60
+  if (m < 60) return r > 0 ? `About ${m} min ${r} sec left` : `About ${m} min left`
+  const h = Math.floor(m / 60)
+  const rm = m % 60
+  return rm > 0 ? `About ${h} hr ${rm} min left` : `About ${h} hr left`
 }
