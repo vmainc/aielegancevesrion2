@@ -50,12 +50,14 @@ function resolveContinuityStartJpg () {
 }
 
 const IMAGE_PROMPT = `Cast in this panel: CLAUDE.
-Night woods — end of facing-camera beat after regen #1 on editor master (timeline OUT 00:08:000). Canonical elderly Claude, olive-tan button work shirt, flashlight, moonlit path — match approved video reference ut07. No other performers in frame.`
+Night woods — end of facing-camera beat after regen #1 on editor master (timeline OUT 00:08:000). Canonical elderly Claude, olive-tan button work shirt, flashlight, moonlit path — match approved start a45ryucqpj1807l and video ut07. Framing must allow readable lip movement for off-screen dog call. No moose, dog, or other performers in frame.`
 
-const MOTION_IDENTITY_LED = `Exactly 4 seconds. Cast in this panel: CLAUDE.
-EXT. NIGHT — EXTERIOR ONLY. Photoreal cinematic ONE locked continuous shot — BACKGROUND LOCK: same night woods, path, and light as the start still (approved regen #1 end — editor timeline OUT 00:08:000 on master d457). Do NOT cut to a mid-scene scrub plate or from-behind bush framing.
+const MOTION_IDENTITY_LED = `Exactly 4 seconds. Cast in this panel: CLAUDE only.
+EXT. NIGHT — EXTERIOR ONLY. Photoreal cinematic ONE locked continuous shot — BACKGROUND LOCK: same night woods, path, and light as the start still (approved regen #1 end — start asset a45ryucqpj1807l; editor OUT 00:08:000 on master d457). Do NOT cut to a mid-scene scrub plate or from-behind bush framing.
 
-Begin from canonical facing Claude (regen #1 winner). Over 4s: turn away and walk the path; flashlight sweeps the ground; tired off-screen call (dialogue on master in the NLE). Canonical identity: HEADSHOT MAIN + neutral trailer + regen #1 clip reference — salt-and-pepper beard with brown (NOT KK), sandy tan shirt (NOT charcoal). No other performers on screen.
+IDENTITY LOCK from frame 1: same face as the start still and HEADSHOT MAIN + neutral trailer + ut07 — salt-and-pepper beard with brown (NOT KK), sandy olive-tan button shirt (NOT charcoal). No face drift, no actor swap, no younger man.
+
+ACTION (lip performance for NLE, not TTS): Claude calls his off-screen dog — visibly mouthing "Moose… where are you, boy?" with clear lip and jaw movement, tired searching expression; master dialogue audio muxes at 00:11.800–00:14.300. Silent video render — do not generate speech audio. Keep Claude near-facing or three-quarter so lips read on camera; flashlight may sweep slightly. No dog, moose, bloodhound, or raptor on screen — voice targets off-screen dog only.
 
 Master splice IN 00:11:000 OUT 00:15:000 on master d457 — silent picture. 24fps. 1080p 16:9. No subtitles.`
 
@@ -97,7 +99,18 @@ const NEGATIVE_IDENTITY_LED = [
   'moose',
   'dog',
   'bloodhound',
-  'raptor'
+  'raptor',
+  'moose on screen',
+  'dog in frame',
+  'animal in frame',
+  'static lips',
+  'closed mouth throughout',
+  'mouth not moving',
+  'no lip movement',
+  'talking without moving lips',
+  'mute performance',
+  'different face mid-clip',
+  'morphing face'
 ].join(', ')
 
 const env = {}
@@ -184,7 +197,7 @@ async function patchShot ({ sceneId, shotId }) {
     body: JSON.stringify({
       title: '2_9 R2 off-screen call 00:11-00:15',
       description:
-        'NLE splice regen on d457 master. Continuity from regen1 OUT 00:08. Panel cast CLAUDE only. Seedance 4s silent.',
+        'NLE splice regen on d457 master. Start a45. CLAUDE only. Retry: visible lip performance for off-screen dog call (NLE audio 11.8–14.3); silent gen. Seedance 4s.',
       imagePrompt: IMAGE_PROMPT,
       videoPrompt: MOTION_IDENTITY_LED,
       negativePrompt: NEGATIVE_IDENTITY_LED,
@@ -278,7 +291,12 @@ if (!startAssetId) {
   console.log('Uploaded storyboard start:', startAssetId)
 }
 
-if (existsSync(REGEN01_LAST_JPG) && startAssetId && CONTINUITY_JPG !== REGEN01_LAST_JPG) {
+if (
+  !process.env.SHOT_29_R2_SKIP_REF_UPLOAD &&
+  existsSync(REGEN01_LAST_JPG) &&
+  startAssetId &&
+  CONTINUITY_JPG !== REGEN01_LAST_JPG
+) {
   const ref = await uploadAsset({
     filePath: REGEN01_LAST_JPG,
     kind: 'other',
