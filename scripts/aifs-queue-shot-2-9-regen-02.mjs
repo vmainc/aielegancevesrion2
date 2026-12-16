@@ -33,6 +33,9 @@ const PROJECT_STORE =
   process.env.AIFS_PROJECT_STORE ||
   '/Users/doughigson/Library/Application Support/Cursor/AgentStores/cursor_agent_stores/bc-b85d7ee9-3178-45aa-aa4c-72fd0c20d476/files'
 
+const APPROVED_START_JPG =
+  process.env.SHOT_29_R2_ANCHOR ||
+  `${PROJECT_STORE}/media/shot-2-9-regen-02/regen-01-last-claude-start-frame.jpg`
 const REGEN01_LAST_JPG =
   process.env.SHOT_29_R2_REGEN01_LAST ||
   `${PROJECT_STORE}/media/shot-2-9-regen-02/continuity_regen01_last_frame.jpg`
@@ -41,6 +44,7 @@ const MASTER_08_JPG =
 
 function resolveContinuityStartJpg () {
   if (process.env.SHOT_29_R2_ANCHOR?.trim()) return process.env.SHOT_29_R2_ANCHOR.trim()
+  if (existsSync(APPROVED_START_JPG)) return APPROVED_START_JPG
   if (existsSync(REGEN01_LAST_JPG)) return REGEN01_LAST_JPG
   return MASTER_08_JPG
 }
@@ -230,11 +234,13 @@ async function pinStart ({ sceneId, shotId, panelIndex, sortOrder, startAssetId 
     pending_approval: true,
     canonical_2_9_regen_02: true,
     source:
-      CONTINUITY_JPG === REGEN01_LAST_JPG
-        ? 'continuity_regen01_ut07_last_frame'
-        : 'continuity_master_00-08-000',
+      CONTINUITY_JPG.includes('regen-01-last-claude-start-frame')
+        ? 'user_approved_regen01_last_claude_still'
+        : CONTINUITY_JPG === REGEN01_LAST_JPG
+          ? 'continuity_regen01_ut07_last_frame'
+          : 'continuity_master_00-08-000',
     regen_note:
-      'Regen #2 start = regen #1 approved end still (not raw bush scrub @ 00:10.5). Splice 00:11–00:15.'
+      'User-approved regen #1 end Claude still (cut 1). Not master 00:08 drift. Splice 00:11–00:15.'
   }
   await pb.collection('project_assets').update(startAssetId, { metadata: startMeta })
 }
@@ -253,9 +259,9 @@ if (!startAssetId) {
   const uploaded = await uploadAsset({
     filePath: CONTINUITY_JPG,
     kind: 'storyboard',
-    title: '2_9 R2 — continuity start (regen #1 end still)',
+    title: '2_9 R2 — approved start (regen #1 last Claude)',
     notes:
-      'Panel I2V start — preferred: last frame of ut07d8l419dj41v; NOT bush scrub 00:10.5.',
+      'User-approved panel start — end of cut 1 / ut07. NOT master 00:08 drift or 00:10.5 scrub.',
     metadata: {
       scene_id: SCENE_ID,
       shot_id: SHOT,
