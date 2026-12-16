@@ -22,7 +22,8 @@ const CLAUDE_ID = 'jqzzmzmdjpfrp57'
 const CLAUDE_HEADSHOT_ASSET = 'j1g87nql478qna0'
 const CLAUDE_NEUTRAL_TRAILER_ASSET_DEFAULT = '2tizafugi499qq2'
 const SCENE_ID = 'uixmx3kb5vqouc0'
-const SHOT_TITLE = '2_9 — Regen #2 off-screen call (00:10–00:14)'
+const SHOT_TITLE = '2_9 — Regen #2 off-screen call (00:11–00:15)'
+const SHOT_2_8_REF = 'Shot_2_8_a430.mp4'
 const SHOT_ID_PIN = (process.env.SHOT_29_R2_SHOT || '').trim()
 const MASTER_FILE = 'Shot_2_9_d457.mp4'
 const MASTER_ASSET = 'rwfc0q2eyxqgqi6'
@@ -32,16 +33,21 @@ const PROJECT_STORE =
   process.env.AIFS_PROJECT_STORE ||
   '/Users/doughigson/Library/Application Support/Cursor/AgentStores/cursor_agent_stores/bc-b85d7ee9-3178-45aa-aa4c-72fd0c20d476/files'
 
-const ANCHOR_JPG =
+const CONTINUITY_JPG =
   process.env.SHOT_29_R2_ANCHOR ||
-  `${PROJECT_STORE}/media/shot-2-9-regen-02/anchor_00-10-500.jpg`
+  `${PROJECT_STORE}/media/shot-2-9-regen-02/continuity_master_00-08-000.jpg`
+const REGEN01_LAST_JPG =
+  process.env.SHOT_29_R2_REGEN01_LAST ||
+  `${PROJECT_STORE}/media/shot-2-9-regen-02/continuity_regen01_last_frame.jpg`
 
 const MOTION_IDENTITY_LED = `Exactly 4 seconds. Cast in this panel: CLAUDE.
-EXT. NIGHT — EXTERIOR ONLY. Photoreal cinematic ONE locked continuous shot — BACKGROUND LOCK: same night woods path, brush, moonlit lifted blacks, flashlight spill on dry tan leafless ground as the master plate / start frame (Shot_2_9_d457 @ ~00:10:500). Do NOT invent a new location, sky, or set; preserve background pixels and lighting — regenerate CLAUDE the performer only.
+EXT. NIGHT — EXTERIOR ONLY. Photoreal cinematic ONE locked continuous shot — BACKGROUND LOCK: same night woods, path, and light as the start frame (continuity from regen #1 OUT @ master 00:08:000 on Shot_2_9_d457). Do NOT invent a new location or cut to the mid-scrub bush plate; preserve camera/framing evolution from the approved facing beat into the walk/call.
 
-Claude seen mostly FROM BEHIND or three-quarter back: steady walk down the trail, flashlight in left hand sweeping left-right across the path, shotgun low in right hand. He calls for his dog off-screen — tired, searching call (master syncs dialogue in the NLE). Natural mouth/shoulder motion; he does NOT need to turn to face camera; match master blocking. Canonical Claude from bible HEADSHOT MAIN + neutral trailer (wardrobe/hair if glimpsed) — olive-grey/tan button work shirt (sandy tan, NOT charcoal), salt-and-pepper beard with brown when visible (NOT Kris Kristofferson KK, NOT solid white bush beard). No dog, no moose, no raptor in frame — voice calls off-screen dog only.
+Start from the regen #1 end state (canonical Claude face/olive-tan work shirt @ ~00:08). Over the clip: natural turn away and walk down the path, flashlight in left hand sweeping the ground, shotgun low in right hand — toward the off-screen dog call (master dialogue syncs in the NLE). Match Shot 2_8 → 2_9 story continuity (searching woods night; no dog on screen in this window). Canonical identity: bible HEADSHOT MAIN + neutral trailer + approved regen #1 video reference — salt-and-pepper beard with brown (NOT KK, NOT solid white bush), sandy tan shirt (NOT charcoal).
 
-Master splice IN 00:10:500 OUT 00:14:500 on Shot_2_9_d457 — silent picture; keep master dialogue audio in the NLE. 24fps. 1080p 16:9. No subtitles.`
+No dog, moose, or raptor visible in frame — off-screen call only.
+
+Master splice IN 00:11:000 OUT 00:15:000 on Shot_2_9_d457 — silent picture; keep master audio in the NLE. 24fps. 1080p 16:9. No subtitles.`
 
 const NEGATIVE_IDENTITY_LED = [
   'Kris Kristofferson likeness',
@@ -90,8 +96,8 @@ for (const line of readFileSync(ENV_PATH, 'utf8').split('\n')) {
   if (m) env[m[1].trim()] = m[2].trim().replace(/^["']|["']$/g, '')
 }
 
-if (process.env.AIFS_CONFIRM_VIDEO_QUEUE && !existsSync(ANCHOR_JPG)) {
-  throw new Error(`Missing anchor frame: ${ANCHOR_JPG}`)
+if (process.env.AIFS_CONFIRM_VIDEO_QUEUE && !existsSync(CONTINUITY_JPG)) {
+  throw new Error(`Missing continuity start frame: ${CONTINUITY_JPG}`)
 }
 
 const pb = new PocketBase(`${BASE}/pb`)
@@ -127,7 +133,7 @@ async function ensureShot (sceneId) {
     sort_order: sortOrder,
     title: SHOT_TITLE,
     description:
-      'Cut 2 — Claude calls Moose ("where are you, boy") on Shot_2_9_d457. Replace 00:10:500–00:14:500. Seedance 2.5 · 4s · silent gen.',
+      'Cut 2 — off-screen dog call on Shot_2_9_d457. Continuity start @ regen #1 OUT (00:08). Replace 00:11:000–00:15:000. Seedance 4s silent.',
     shot_type: 'medium',
     camera_move: 'static',
     duration_seconds: DURATION,
@@ -164,9 +170,9 @@ async function patchShot ({ sceneId, shotId }) {
     method: 'PATCH',
     headers: { Authorization: bearer, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      title: '2_9 — Regen #2 off-screen call (00:10–00:14)',
+      title: '2_9 — Regen #2 off-screen call (00:11–00:15)',
       description:
-        'Cut 2 on Shot_2_9_d457 — Claude calls off-screen dog (master line). Panel: CLAUDE cast only. Seedance 4s silent.',
+        'Cut 2 — continuity from regen #1 @ 00:08; splice 00:11–00:15. Panel: CLAUDE only. Seedance 4s silent.',
       videoPrompt: MOTION_IDENTITY_LED,
       negativePrompt: NEGATIVE_IDENTITY_LED,
       durationSeconds: DURATION
@@ -199,22 +205,24 @@ async function pinStart ({ sceneId, shotId, panelIndex, sortOrder, startAssetId 
     character_names: ['CLAUDE'],
     shot_2_9_regen: 2,
     regen_mode: 'identity_led',
-    master_in_tc: '00:10:500',
-    master_out_tc: '00:14:500',
+    master_in_tc: '00:11:000',
+    master_out_tc: '00:15:000',
+    continuity_from_regen_01_out: '00:08:000',
     dialogue_line: 'Moose… where are you, boy?',
     dialogue_in_tc: '00:11:800',
     dialogue_out_tc: '00:14:300',
     master_file: MASTER_FILE,
     master_asset_id: MASTER_ASSET,
-    extracted_tc: '00:10:500',
+    shot_2_8_context: SHOT_2_8_REF,
+    extracted_tc: '00:08:000',
     claude_headshot_asset: CLAUDE_HEADSHOT_ASSET,
     claude_neutral_trailer_asset: CLAUDE_NEUTRAL_TRAILER_ASSET_DEFAULT,
     regen_01_reference_video: REGEN_01_APPROVED,
     pending_approval: true,
     canonical_2_9_regen_02: true,
-    source: 'master_extract_00-10-500',
+    source: 'continuity_regen01_out_master_00-08',
     regen_note:
-      'Shot 2_9 regen #2 — from-behind moose call; BG lock extract @ 00:10:500 (not v4 facing still)'
+      'Shot 2_9 regen #2 — panel start = regen #1 OUT @ master 00:08 (not 00:10.5 bush plate); splice 00:11–00:15'
   }
   await pb.collection('project_assets').update(startAssetId, { metadata: startMeta })
 }
@@ -225,29 +233,48 @@ const sortOrder = shot.sort_order ?? panelIndex
 
 await patchShot({ sceneId: SCENE_ID, shotId: SHOT })
 
-let startAssetId = process.env.SHOT_29_R2_START_ASSET?.trim()
+let startAssetId = process.env.SHOT_29_R2_START_ASSET?.trim() || ''
 if (!startAssetId) {
-  if (!existsSync(ANCHOR_JPG)) {
-    throw new Error(`Missing anchor: ${ANCHOR_JPG}`)
+  if (!existsSync(CONTINUITY_JPG)) {
+    throw new Error(`Missing continuity start: ${CONTINUITY_JPG}`)
   }
   const uploaded = await uploadAsset({
-    filePath: ANCHOR_JPG,
+    filePath: CONTINUITY_JPG,
     kind: 'storyboard',
-    title: '2_9 R2 — anchor start (00:10:500)',
-    notes: 'From-behind moose-call window — BG/camera lock for identity-led regen #2.',
+    title: '2_9 R2 — continuity start (regen #1 OUT @ 00:08)',
+    notes:
+      'Identity-led start — master 00:08:000 after regen #1 facing beat; NOT mid-scrub 00:10.5 plate.',
     metadata: {
       scene_id: SCENE_ID,
       shot_id: SHOT,
       frame_role: 'start',
       shot_2_9_regen: 2,
-      master_in_tc: '00:10:500',
-      master_out_tc: '00:14:500',
-      extracted_tc: '00:10:500',
+      master_in_tc: '00:11:000',
+      master_out_tc: '00:15:000',
+      extracted_tc: '00:08:000',
+      regen_01_out_tc: '00:08:000',
       pending_approval: true
     }
   })
   startAssetId = uploaded.id
   console.log('Uploaded storyboard start:', startAssetId)
+}
+
+if (existsSync(REGEN01_LAST_JPG)) {
+  const ref = await uploadAsset({
+    filePath: REGEN01_LAST_JPG,
+    kind: 'other',
+    title: '2_9 R2 — regen #1 last frame ref',
+    notes: 'Optional continuity still from approved ut07d8l419dj41v.',
+    metadata: {
+      shot_id: SHOT,
+      scene_id: SCENE_ID,
+      shot_2_9_regen: 2,
+      regen_01_video: REGEN_01_APPROVED,
+      frame_role: 'continuity_ref'
+    }
+  })
+  console.log('Uploaded regen #1 last-frame ref:', ref.id)
 }
 
 await pinStart({
@@ -282,6 +309,7 @@ if (process.env.AIFS_CONFIRM_VIDEO_QUEUE) {
     referenceImageUrls: [
       claudeRef.imageUrl,
       `${BASE}/api/projects/${PID}/assets/${CLAUDE_NEUTRAL_TRAILER_ASSET_DEFAULT}/media`,
+      `${BASE}/api/projects/${PID}/assets/${REGEN_01_APPROVED}/media`,
       `${BASE}/api/projects/${PID}/assets/${startAssetId}/media`
     ],
     frameImageUrl: `${BASE}/api/projects/${PID}/assets/${startAssetId}/media`
@@ -307,8 +335,9 @@ const result = {
   storyboardStartAssetId: startAssetId,
   masterAssetId: MASTER_ASSET,
   regen01Approved: REGEN_01_APPROVED,
-  anchorPath: ANCHOR_JPG,
-  masterWindow: '00:10:500–00:14:500',
+  continuityStartPath: CONTINUITY_JPG,
+  masterWindow: '00:11:000–00:15:000',
+  continuityFromRegen1Out: '00:08:000',
   model: MODEL,
   durationSeconds: DURATION,
   videoJobId: null,
