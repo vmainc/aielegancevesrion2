@@ -32,9 +32,15 @@ const PROJECT_STORE =
 const EXTRACTED_BASE =
   process.env.SHOT_29_EXTRACTED ||
   `${PROJECT_STORE}/media/shot-2-9-regen-01/extracted_base_00-05-000.jpg`
-const NEUTRAL_FACE_LOCAL =
+const NEUTRAL_FACE_FULL =
   process.env.CLAUDE_NEUTRAL_TRAILER_REF ||
   `${PROJECT_STORE}/media/claude-neutral-trailer-reference.jpg`
+const NEUTRAL_FACE_CROP =
+  process.env.CLAUDE_NEUTRAL_FACE_CROP ||
+  `${PROJECT_STORE}/media/shot-2-9-regen-01/claude_neutral_trailer_face_crop.jpg`
+const NEUTRAL_FACE_LOCAL =
+  process.env.CLAUDE_NEUTRAL_TRAILER_IDENTITY ||
+  (existsSync(NEUTRAL_FACE_CROP) ? NEUTRAL_FACE_CROP : NEUTRAL_FACE_FULL)
 const PRIOR_V3_LOCAL =
   process.env.SHOT_29_FACE_LOCK_V3 ||
   `${PROJECT_STORE}/media/shot-2-9-regen-01/start_frame_claude_face_lock_v3.jpg`
@@ -69,8 +75,11 @@ No cutout, no sticker, no compositing halo. ONE 16:9 still.`
 if (!existsSync(EXTRACTED_BASE)) {
   throw new Error(`Missing extracted base: ${EXTRACTED_BASE}`)
 }
+if (!existsSync(NEUTRAL_FACE_FULL)) {
+  throw new Error(`Missing neutral trailer ref: ${NEUTRAL_FACE_FULL}`)
+}
 if (!existsSync(NEUTRAL_FACE_LOCAL)) {
-  throw new Error(`Missing neutral trailer ref: ${NEUTRAL_FACE_LOCAL}`)
+  throw new Error(`Missing identity ref: ${NEUTRAL_FACE_LOCAL}`)
 }
 
 const env = {}
@@ -106,7 +115,8 @@ function localDataUrl (path) {
 
 const continuityData = localDataUrl(EXTRACTED_BASE)
 const neutralFaceData = localDataUrl(NEUTRAL_FACE_LOCAL)
-console.log('Neutral trailer ref:', NEUTRAL_FACE_LOCAL)
+console.log('Identity ref (gen):', NEUTRAL_FACE_LOCAL)
+console.log('Neutral trailer full:', NEUTRAL_FACE_FULL)
 
 async function uploadProjectAsset ({ filePath, kind, title, notes, metadata }) {
   const buf = readFileSync(filePath)
