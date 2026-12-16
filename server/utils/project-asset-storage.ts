@@ -1,5 +1,6 @@
 import { createError } from 'h3'
 import type PocketBase from 'pocketbase'
+import { parseProjectAssetMetadata } from '~/server/utils/parse-project-asset-metadata'
 import {
   projectAssetR2KeyFromMetadata,
   stampProjectAssetR2Metadata
@@ -200,6 +201,77 @@ export async function createProjectAssetWithBlob (
   return (await input.pb.collection('project_assets').update(assetId, {
     metadata: nextMeta
   })) as Record<string, unknown>
+}
+
+export type ReplaceProjectAssetBlobInput = {
+  pb: PocketBase
+  assetId: string
+  projectId: string
+  buffer: Buffer
+  safeFilename: string
+  existingRecord: Record<string, unknown>
+  /** Shallow-merged into existing metadata after blob swap. */
+  metadataPatch?: Record<string, unknown> | null
+}
+
+/** Swap the bytes for an existing project_assets row (same id — keeps links and metadata keys). */
+export async function replaceProjectAssetBlob (
+  input: ReplaceProjectAssetBlobInput
+): Promise<Record<string, unknown>> {
+  const contentType = mimeFromFilename(input.safeFilename)
+  const priorMeta = parseProjectAssetMetadata(input.existingRecord.metadata)
+  const mergedMeta = {
+    ...(priorMeta || {}),
+    ...(input.metadataPatch && typeof input.metadataPatch === 'object' ? input.metadataPatch : {})
+  }
+
+  const existingR2Key = projectAssetR2KeyFromMetadata(priorMeta)
+  const useR2 = Boolean(existingR2Key) || useR2ForNewProjectAssets()
+
+  if (useR2 && existingR2Key) {
+    await r2PutObject({
+      key: existingR2Key,
+      body: input.buffer,
+      contentType
+    })
+    const nextMeta = stampProjectAssetR2Metadata(mergedMeta, {
+      r2Key: existingR2Key,
+      contentType,
+      bytes: input.buffer.length
+    })
+    delete nextMeta.r2_upload_pending
+    return (await input.pb.collection('project_assets').update(input.assetId, {
+      metadata: nextMeta
+    })) as Record<string, unknown>
+  }
+
+  if (useR2) {
+    const r2Key = projectAssetR2Key(input.projectId, input.assetId, input.safeFilename)
+    await r2PutObject({
+      key: r2Key,
+      body: input.buffer,
+      contentType
+    })
+    const nextMeta = stampProjectAssetR2Metadata(mergedMeta, {
+      r2Key,
+      contentType,
+      bytes: input.buffer.length
+    })
+    delete nextMeta.r2_upload_pending
+    return (await input.pb.collection('project_assets').update(input.assetId, {
+      metadata: nextMeta
+    })) as Record<string, unknown>
+  }
+
+  const uint8 =
+    input.buffer instanceof Uint8Array ? input.buffer : new Uint8Array(input.buffer)
+  const formData = new FormData()
+  formData.append('file', new Blob([uint8], { type: contentType }), input.safeFilename)
+  formData.append('metadata', JSON.stringify(mergedMeta))
+  return (await input.pb.collection('project_assets').update(
+    input.assetId,
+    formData
+  )) as Record<string, unknown>
 }
 
 export async function deleteProjectAssetBlobIfR2 (

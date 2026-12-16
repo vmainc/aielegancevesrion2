@@ -209,34 +209,54 @@
                 </div>
               </dl>
 
-              <div class="lookbook-portrait relative aspect-[3/4] overflow-hidden bg-black/50 ring-1 ring-white/15">
-                <button
-                  v-if="featuredImageUrl"
-                  type="button"
-                  class="absolute inset-0 w-full h-full cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
-                  :aria-label="`Enlarge headshot for ${form.name || 'character'}`"
-                  @click="openLookbookLightbox(featuredImageUrl)"
-                >
-                  <img
-                    :src="featuredImageUrl"
-                    :alt="form.name || 'Character'"
-                    class="absolute inset-0 w-full h-full object-cover lookbook-portrait__img pointer-events-none"
+              <div class="space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <h2 class="lookbook-label !mb-0">
+                    Headshot · Main
+                  </h2>
+                  <label
+                    class="inline-flex shrink-0 px-2 py-1 text-[9px] font-semibold uppercase tracking-wide rounded bg-studio-slate/95 text-gray-900 cursor-pointer"
+                    :class="uploadingMainHeadshot ? 'opacity-60 pointer-events-none' : ''"
                   >
-                </button>
-                <div
-                  v-else
-                  class="absolute inset-0 flex items-center justify-center text-center px-4"
-                >
-                  <p class="text-xs text-stone-400 leading-relaxed">
-                    Upload a headshot to anchor this lookbook.
-                  </p>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif,image/*"
+                      class="sr-only"
+                      :disabled="uploadingMainHeadshot"
+                      @change="onMainHeadshotFilePicked"
+                    >
+                    {{ uploadingMainHeadshot ? 'Uploading…' : (featuredMainHeadshotAsset ? 'Replace image' : 'Upload image') }}
+                  </label>
                 </div>
-                <span
-                  v-if="featuredImage"
-                  class="absolute bottom-0 inset-x-0 px-2 py-1.5 text-[10px] tracking-[0.2em] uppercase text-center bg-black/65 text-stone-100 pointer-events-none"
-                >
-                  {{ featuredImageCaption }}
-                </span>
+                <div class="lookbook-portrait relative aspect-[3/4] overflow-hidden bg-black/50 ring-1 ring-white/15">
+                  <button
+                    v-if="featuredImageUrl"
+                    type="button"
+                    class="absolute inset-0 w-full h-full cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary z-[1]"
+                    :aria-label="`Enlarge headshot for ${form.name || 'character'}`"
+                    @click="openLookbookLightbox(featuredImageUrl)"
+                  >
+                    <img
+                      :src="featuredImageUrl"
+                      :alt="form.name || 'Character'"
+                      class="absolute inset-0 w-full h-full object-cover lookbook-portrait__img pointer-events-none"
+                    >
+                  </button>
+                  <div
+                    v-else
+                    class="absolute inset-0 flex items-center justify-center text-center px-4"
+                  >
+                    <p class="text-xs text-stone-400 leading-relaxed">
+                      Upload a headshot to anchor this lookbook.
+                    </p>
+                  </div>
+                  <span
+                    v-if="featuredImage"
+                    class="absolute bottom-0 inset-x-0 px-2 py-1.5 text-[10px] tracking-[0.2em] uppercase text-center bg-black/65 text-stone-100 pointer-events-none z-[2]"
+                  >
+                    {{ featuredImageCaption }}
+                  </span>
+                </div>
               </div>
             </div>
 
@@ -697,6 +717,7 @@ import {
   type CharacterTurnaroundViewId
 } from '~/lib/character-turnaround-views'
 import { prepareImageFileForUpload } from '~/lib/image-blob-client'
+import { replaceCharacterAssetImage } from '~/lib/replace-character-asset-image'
 import {
   uploadCharacterReferenceClip,
   validateCharacterReferenceClipFile
@@ -763,6 +784,7 @@ const assets = ref<ProjectAsset[]>([])
 const synthetic = ref(false)
 
 const uploadingImage = ref(false)
+const uploadingMainHeadshot = ref(false)
 const uploadingViewId = ref<CharacterTurnaroundViewId | ''>('')
 const uploadingVoice = ref(false)
 const referenceClipLabel = ref('')
@@ -1111,6 +1133,12 @@ const hasFeaturedHeadshot = computed(() => {
   if (!img?.featured) return false
   return parseCharacterTurnaroundView(img.expressionLabel) == null
 })
+/** Featured identity headshot asset (not a turnaround slot) — file can be replaced in place. */
+const featuredMainHeadshotAsset = computed(() =>
+  galleryImages.value.find(
+    (g) => g.featured && parseCharacterTurnaroundView(g.expressionLabel) == null
+  ) || null
+)
 const featuredImageCaption = computed(() => {
   const img = featuredImage.value
   if (!img) return ''
@@ -1391,6 +1419,7 @@ async function uploadCharacterImage (token: string, file: File, opts: { featured
     character_name: form.name,
     character_id: effectiveCharacterId.value,
     featured: opts.featured,
+    ...(opts.featured && label && isCharacterHeadshotLabel(label) ? { identity_authority: true } : {}),
     ...(label ? { expression_label: label } : {})
   }))
   await $fetch(`/api/projects/${projectId.value}/assets/upload`, {
@@ -1429,6 +1458,78 @@ async function deleteAssetsForView (token: string, view: CharacterTurnaroundView
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` }
     })
+  }
+}
+
+async function deleteFeaturedHeadshotAssets (token: string) {
+  for (const g of galleryImages.value) {
+    if (!g.featured) continue
+    if (parseCharacterTurnaroundView(g.expressionLabel)) continue
+    await $fetch(`/api/projects/${projectId.value}/assets/${g.assetId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` }
+    })
+  }
+}
+
+async function onMainHeadshotFilePicked (ev: Event) {
+  const input = ev.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+
+  const token = getAuthToken()
+  if (!token) {
+    toast.showToast('Sign in to upload a headshot.', 'warning')
+    return
+  }
+  if (!file.type.startsWith('image/')) {
+    toast.showToast('Choose an image file (JPEG, PNG, WebP, or GIF).', 'warning')
+    return
+  }
+
+  uploadingMainHeadshot.value = true
+  uploadingImage.value = true
+  try {
+    const existing = featuredMainHeadshotAsset.value
+    if (existing) {
+      const asset = assets.value.find((a) => a.id === existing.assetId)
+      const meta = (asset?.metadata && typeof asset.metadata === 'object')
+        ? (asset.metadata as Record<string, unknown>)
+        : {}
+      const expression =
+        (typeof meta.expression_label === 'string' && meta.expression_label.trim())
+        || existing.expressionLabel
+        || 'Headshot'
+      await replaceCharacterAssetImage({
+        projectId: projectId.value,
+        assetId: existing.assetId,
+        file,
+        token,
+        metadataPatch: {
+          character_id: effectiveCharacterId.value,
+          character_name: form.name,
+          featured: true,
+          expression_label: expression,
+          identity_authority: meta.identity_authority !== false
+        }
+      })
+      toast.showToast('Main headshot updated.', 'success')
+    } else {
+      await clearFeaturedFlags(token)
+      await deleteFeaturedHeadshotAssets(token)
+      await uploadCharacterImage(token, file, {
+        featured: true,
+        expressionLabel: 'Headshot'
+      })
+      toast.showToast('Main headshot saved.', 'success')
+    }
+    await load()
+  } catch (e: unknown) {
+    toast.showToast(formatApiFetchError(e, 'Could not upload headshot'), 'error')
+  } finally {
+    uploadingMainHeadshot.value = false
+    uploadingImage.value = false
   }
 }
 
