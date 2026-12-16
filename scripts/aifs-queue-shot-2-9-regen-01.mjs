@@ -26,10 +26,12 @@ const CLAUDE_HEADSHOT_ASSET = 'j1g87nql478qna0'
 const CLAUDE_TRAILER_FACE_ASSET = '5nx9ar61ee8s9k5'
 const SCENE_HEADING = 'Shot 2_9 — NLE splice regens'
 const SHOT_TITLE = '2_9 — Regen #1 Claude drift (00:04–00:08)'
-/** Approved board (face-lock v2) — used when AIFS_CONFIRM_VIDEO_QUEUE=1 */
+/** Approved board (face-lock v3 neutral) — used when AIFS_CONFIRM_VIDEO_QUEUE=1 */
 const SCENE_ID_APPROVED = 'uixmx3kb5vqouc0'
 const SHOT_ID_APPROVED = 'bqvsgnb1a6tqdsj'
-const START_ASSET_APPROVED = 'bpu7ydo0v7t11nz'
+/** Override after v3 upload: SHOT_29_START_ASSET */
+const START_ASSET_APPROVED = process.env.SHOT_29_START_ASSET || 'bpu7ydo0v7t11nz'
+const FACE_LOCK_VERSION = Number(process.env.SHOT_29_FACE_LOCK_VERSION || '3') || 3
 
 const PROJECT_STORE =
   process.env.AIFS_PROJECT_STORE ||
@@ -44,6 +46,13 @@ const ANCHOR_JPG =
 const FACE_LOCK_V2_JPG =
   process.env.SHOT_29_FACE_LOCK_V2 ||
   `${PROJECT_STORE}/media/shot-2-9-regen-01/start_frame_claude_face_lock_v2.jpg`
+const FACE_LOCK_V3_JPG =
+  process.env.SHOT_29_FACE_LOCK_V3 ||
+  `${PROJECT_STORE}/media/shot-2-9-regen-01/start_frame_claude_face_lock_v3.jpg`
+const FACE_LOCK_APPROVED_JPG =
+  FACE_LOCK_VERSION >= 3
+    ? process.env.SHOT_29_FACE_LOCK || FACE_LOCK_V3_JPG
+    : process.env.SHOT_29_FACE_LOCK || FACE_LOCK_V2_JPG
 const IDENTITY_JPG =
   process.env.SHOT_29_IDENTITY ||
   `${PROJECT_STORE}/media/shot-2-9-regen-01/identity_claude_hero_green_screen.jpg`
@@ -57,6 +66,9 @@ EXT. NIGHT — EXTERIOR ONLY. Photoreal cinematic ONE locked continuous shot mat
 const MOTION_FACE_LOCK_V2 = `Exactly 4 seconds. Cast in this panel: CLAUDE.
 EXT. NIGHT — EXTERIOR ONLY. Photoreal cinematic ONE locked continuous shot matching the approved face-lock start still @ 00:05 master: Claude on a moonlit woods path, subtle turn or settle toward camera, flashlight spill on dry tan leafless brush, lifted blacks — olive-grey/tan button work shirt (sandy work shirt, not charcoal, not dark denim), messy dark-brown/grey hair, salt-and-pepper beard with visible brown (not solid white wizard bush, not Kris Kristofferson KK look), weathered elderly American face minutes after prior woods action — NOT country-icon square jaw, NOT a different actor. Hold composition and light from the start frame; natural micro-motion only. Master splice window IN 00:04:00 OUT 00:08:00 on Shot_2_9_d457 — silent picture; keep master audio in the NLE. 24fps. 1080p 16:9. No subtitles.`
 
+const MOTION_FACE_LOCK_V3 = `Exactly 4 seconds. Cast in this panel: CLAUDE.
+EXT. NIGHT — EXTERIOR ONLY. Photoreal cinematic ONE locked continuous shot matching the approved face-lock v3 start still @ 00:05 master: Claude on a moonlit woods path, subtle turn or settle toward camera, flashlight spill on dry tan leafless brush, lifted blacks — olive-grey/tan button work shirt (sandy work shirt, not charcoal, not dark denim), neutral calm expression, messy dark-brown/grey hair, salt-and-pepper beard with visible brown (not solid white wizard bush, not Kris Kristofferson KK look), weathered elderly American face from approved neutral trailer identity — NOT country-icon square jaw, NOT a different actor. Hold composition and light from the start frame; natural micro-motion only. Master splice window IN 00:04:00 OUT 00:08:00 on Shot_2_9_d457 — silent picture; keep master audio in the NLE. 24fps. 1080p 16:9. No subtitles.`
+
 const NEGATIVE =
   'Kris Kristofferson likeness, Kris Kristofferson, KK face, pure white wizard beard, solid white bush beard, charcoal shirt, dark charcoal work shirt, black denim jacket, cap, hat, face drift, different actor, younger man, clean shaven, daylight, interior, comedy, jump cut, fast camera move, shaky cam, subtitles, captions'
 
@@ -67,8 +79,8 @@ for (const line of readFileSync(ENV_PATH, 'utf8').split('\n')) {
 }
 
 if (process.env.AIFS_CONFIRM_VIDEO_QUEUE) {
-  if (!existsSync(FACE_LOCK_V2_JPG)) {
-    throw new Error(`Missing approved start frame: ${FACE_LOCK_V2_JPG}`)
+  if (!existsSync(FACE_LOCK_APPROVED_JPG)) {
+    throw new Error(`Missing approved start frame: ${FACE_LOCK_APPROVED_JPG}`)
   }
 } else {
   for (const p of [MASTER_MP4, ANCHOR_JPG]) {
@@ -177,13 +189,14 @@ function claudeCharacterRefFromAsset () {
   }
 }
 
-async function queueApprovedFaceLockV2 () {
+async function queueApprovedFaceLock () {
   assertMayQueueAifsVideo()
 
   const SCENE = process.env.SHOT_29_SCENE || SCENE_ID_APPROVED
   const SHOT = process.env.SHOT_29_SHOT || SHOT_ID_APPROVED
   const startAssetId = process.env.SHOT_29_START_ASSET || START_ASSET_APPROVED
-  const MOTION = MOTION_FACE_LOCK_V2
+  const useV3 = FACE_LOCK_VERSION >= 3
+  const MOTION = useV3 ? MOTION_FACE_LOCK_V3 : MOTION_FACE_LOCK_V2
 
   const startRow = await pb.collection('project_assets').getOne(startAssetId)
   if (startRow.metadata?.shot_id && startRow.metadata.shot_id !== SHOT) {
@@ -200,9 +213,13 @@ async function queueApprovedFaceLockV2 () {
     })
   })
 
-  const frameUrl = await stageLocalImage(FACE_LOCK_V2_JPG)
+  const frameUrl = await stageLocalImage(FACE_LOCK_APPROVED_JPG)
   const claudeRef = claudeCharacterRefFromAsset()
-  const trailerUrl = `${BASE}/api/projects/${PID}/assets/${CLAUDE_TRAILER_FACE_ASSET}/media`
+  const identityRefAssetId =
+    process.env.CLAUDE_NEUTRAL_TRAILER_ASSET ||
+    (useV3 ? startRow.metadata?.claude_neutral_trailer_asset : null) ||
+    CLAUDE_TRAILER_FACE_ASSET
+  const identityUrl = `${BASE}/api/projects/${PID}/assets/${identityRefAssetId}/media`
   const extraRefs = []
   if (existsSync(IDENTITY_JPG)) {
     extraRefs.push(await stageLocalImage(IDENTITY_JPG))
@@ -222,7 +239,7 @@ async function queueApprovedFaceLockV2 () {
     generateAudio: false,
     includeSpokenDialogue: false,
     characterReferences: [claudeRef],
-    referenceImageUrls: [claudeRef.imageUrl, trailerUrl, ...extraRefs]
+    referenceImageUrls: [claudeRef.imageUrl, identityUrl, ...extraRefs]
   }
 
   const jobRes = await fetch(`${BASE}/api/generate/video`, {
@@ -254,7 +271,8 @@ async function queueApprovedFaceLockV2 () {
     shotId: SHOT,
     storyboardStartAssetId: startAssetId,
     claudeHeadshotAssetId: CLAUDE_HEADSHOT_ASSET,
-    claudeTrailerFaceHairAssetId: CLAUDE_TRAILER_FACE_ASSET,
+    claudeIdentityRefAssetId: identityRefAssetId,
+    faceLockVersion: useV3 ? 3 : 2,
     model: MODEL,
     durationSeconds: DURATION,
     videoJobId,
@@ -263,13 +281,13 @@ async function queueApprovedFaceLockV2 () {
     statusUrl,
     storyboardUrl: `${BASE}/projects/${PID}/storyboard?scene=${SCENE}`
   }
-  console.log('\nQueued Shot 2_9 regen #1 (face-lock v2 approved):', videoJobId)
+  console.log(`\nQueued Shot 2_9 regen #1 (face-lock v${useV3 ? 3 : 2} approved):`, videoJobId)
   console.log(JSON.stringify(result, null, 2))
   return result
 }
 
 if (process.env.AIFS_CONFIRM_VIDEO_QUEUE) {
-  await queueApprovedFaceLockV2()
+  await queueApprovedFaceLock()
   process.exit(0)
 }
 
