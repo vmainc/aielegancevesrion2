@@ -38,9 +38,10 @@ const NEUTRAL_FACE_FULL =
 const NEUTRAL_FACE_CROP =
   process.env.CLAUDE_NEUTRAL_FACE_CROP ||
   `${PROJECT_STORE}/media/shot-2-9-regen-01/claude_neutral_trailer_face_crop.jpg`
+const USE_FACE_CROP = /^(1|true|yes)$/i.test(String(process.env.SHOT_29_USE_FACE_CROP || ''))
 const NEUTRAL_FACE_LOCAL =
   process.env.CLAUDE_NEUTRAL_TRAILER_IDENTITY ||
-  (existsSync(NEUTRAL_FACE_CROP) ? NEUTRAL_FACE_CROP : NEUTRAL_FACE_FULL)
+  (USE_FACE_CROP && existsSync(NEUTRAL_FACE_CROP) ? NEUTRAL_FACE_CROP : NEUTRAL_FACE_FULL)
 const PRIOR_V3_LOCAL =
   process.env.SHOT_29_FACE_LOCK_V3 ||
   `${PROJECT_STORE}/media/shot-2-9-regen-01/start_frame_claude_face_lock_v3.jpg`
