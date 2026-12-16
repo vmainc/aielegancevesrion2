@@ -43,6 +43,12 @@ export interface VideoGenerationPrefill {
   promptMayBeTruncated?: boolean
   /** Read-only bible slice used when assembling prompt (debug / transparency). */
   productionBibleContext?: import('~/types/production-bible-context').ProductionBibleResolvedContext
+  /** Extra cast reference plates (e.g. neutral trailer) from storyboard / shot staging metadata. */
+  panelCastSupplements?: Array<{
+    name: string
+    description: string
+    imageUrl: string
+  }>
 }
 
 const SESSION_KEY = 'aie_video_generation_prefill_v1'

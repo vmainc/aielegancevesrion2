@@ -701,138 +701,15 @@
             :end-frame-compatibility-hint="endFrameCompatibilityHint"
           />
 
+          <p
+            v-if="hasStructuredDialogue"
+            class="text-xs text-gray-600 rounded-lg border border-gray-200 bg-gray-50/80 px-3 py-2"
+          >
+            This shot includes spoken lines from the storyboard. They are merged into the generation request automatically — keep dialogue out of the motion prompt above.
+          </p>
+
           <div v-if="anySelectedSupportsAudio" class="rounded-lg border border-gray-200 bg-studio-slate px-4 py-3 space-y-3">
             <label class="inline-flex items-start gap-2 text-sm text-gray-800 cursor-pointer">
-              <input
-                v-model="includeSpokenDialogue"
-                type="checkbox"
-                class="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary shrink-0"
-              >
-              <span>
-                <span class="font-medium text-gray-900">Include spoken dialogue</span>
-                <span class="block text-xs text-gray-500 mt-0.5">
-                  The model synthesizes speech in the video file (no background music).
-                </span>
-              </span>
-            </label>
-            <div v-if="includeSpokenDialogue" class="space-y-3">
-              <p class="text-xs text-gray-500">
-                Add lines in order — one character speaks, then another can reply. They play sequentially in the clip.
-              </p>
-              <div
-                v-for="(turn, turnIndex) in dialogueTurns"
-                :key="turn.id"
-                class="rounded-lg border border-gray-200 bg-gray-50/80 px-3 py-3 space-y-3"
-              >
-                <div class="flex items-center justify-between gap-2">
-                  <p class="text-xs font-semibold uppercase tracking-wide text-gray-600">
-                    Line {{ turnIndex + 1 }}
-                    <span v-if="turnIndex > 0" class="font-normal normal-case text-gray-500"> · reply / next</span>
-                  </p>
-                  <button
-                    v-if="dialogueTurns.length > 1"
-                    type="button"
-                    class="text-[11px] font-medium text-red-700 hover:underline disabled:opacity-40"
-                    @click="removeDialogueTurn(turn.id)"
-                  >
-                    Remove
-                  </button>
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label
-                      :for="`vg-dialogue-speaker-${turn.id}`"
-                      class="block text-sm font-medium text-gray-700 mb-1.5"
-                    >
-                      Who speaks
-                    </label>
-                    <select
-                      :id="`vg-dialogue-speaker-${turn.id}`"
-                      v-model="turn.speakerId"
-                      class="w-full px-3 py-2 rounded-lg border border-gray-300 bg-studio-slate text-gray-900 text-sm focus:outline-none focus:border-primary"
-                      :disabled="!dialogueSpeakerOptions.length"
-                    >
-                      <option value="" disabled>
-                        {{ dialogueSpeakerOptions.length ? 'Select character…' : 'No characters in shot' }}
-                      </option>
-                      <option
-                        v-for="c in dialogueSpeakerOptions"
-                        :key="c.id"
-                        :value="c.id"
-                      >
-                        {{ c.name }}
-                      </option>
-                    </select>
-                    <p
-                      v-if="turn.speakerId && voiceNoteFor(turn.speakerId)"
-                      class="mt-1 text-xs text-gray-500"
-                    >
-                      Voice lock: {{ voiceNoteFor(turn.speakerId) }}
-                    </p>
-                    <p v-else-if="turn.speakerId" class="mt-1 text-xs text-amber-800">
-                      No voice notes on this character. Add them on the character page or this take will invent a voice.
-                    </p>
-                  </div>
-                  <div>
-                    <label
-                      :for="`vg-dialogue-tone-${turn.id}`"
-                      class="block text-sm font-medium text-gray-700 mb-1.5"
-                    >
-                      Tone
-                    </label>
-                    <select
-                      :id="`vg-dialogue-tone-${turn.id}`"
-                      v-model="turn.tone"
-                      class="w-full px-3 py-2 rounded-lg border border-gray-300 bg-studio-slate text-gray-900 text-sm focus:outline-none focus:border-primary"
-                    >
-                      <optgroup
-                        v-for="group in dialogueToneGroups"
-                        :key="group.label"
-                        :label="group.label"
-                      >
-                        <option
-                          v-for="t in group.tones"
-                          :key="t.value"
-                          :value="t.value"
-                        >
-                          {{ t.label }}
-                        </option>
-                      </optgroup>
-                    </select>
-                  </div>
-                </div>
-                <div>
-                  <label
-                    :for="`vg-dialogue-${turn.id}`"
-                    class="block text-sm font-medium text-gray-700 mb-1.5"
-                  >
-                    What {{ dialogueSpeakerNameFor(turn.speakerId) || 'they' }} say
-                  </label>
-                  <textarea
-                    :id="`vg-dialogue-${turn.id}`"
-                    v-model="turn.line"
-                    rows="2"
-                    class="w-full px-3 py-2 rounded-lg border border-gray-300 bg-studio-slate text-gray-900 text-sm focus:outline-none focus:border-primary resize-y"
-                    :placeholder="turnIndex === 0
-                      ? 'e.g. We have to leave — now.'
-                      : 'e.g. I know. Follow me.'"
-                  />
-                </div>
-              </div>
-              <p v-if="!dialogueSpeakerOptions.length" class="text-xs text-amber-800">
-                Select characters in this shot above so we can name who speaks.
-              </p>
-              <button
-                type="button"
-                class="text-sm font-medium text-primary hover:underline disabled:opacity-40"
-                :disabled="dialogueTurns.length >= 6"
-                @click="addDialogueTurn"
-              >
-                + Add next line
-              </button>
-            </div>
-
-            <label class="inline-flex items-start gap-2 text-sm text-gray-800 cursor-pointer pt-1 border-t border-gray-100">
               <input
                 v-model="includeAmbientSound"
                 type="checkbox"
@@ -1101,6 +978,11 @@ import {
 } from '~/composables/useOpenRouterVideoGen'
 import { resolveVideoGenerationUserPrompt } from '~/lib/video-generation-audio-policy'
 import {
+  actBeatsForTimeline,
+  appendClipPacingDirective,
+  scaleActTimingsInMotionPrompt
+} from '~/lib/video-clip-act-timing'
+import {
   appendKeyframeTimelineGuidance,
   deriveStartEndFromTimeline,
   middleTimelineKeyframeUrls,
@@ -1110,7 +992,6 @@ import {
   updateTimelineKeyframe,
   type VideoTimelineKeyframe
 } from '~/lib/video-keyframe-timeline'
-import { dialogueToneGroups } from '~/lib/dialogue-tone-options'
 import { writeSessionWorkflow } from '~/lib/project-workflow-mode'
 import {
   defaultApplyProjectLookFromPrefs,
@@ -1143,6 +1024,16 @@ import {
   castMemberToVisualInput,
   formatCastLineForProductionPrompt
 } from '~/lib/character-visual-description'
+import {
+  isMooseDogCharacterName,
+  MOOSE_DOG_REFERENCE_NAME,
+  mooseDogVideoReferenceDescription
+} from '~/lib/moose-dog-cast-reference'
+import {
+  SCOUT_RAPTOR_REFERENCE_NAME,
+  isScoutRaptorCharacterName,
+  scoutRaptorVideoReferenceDescription
+} from '~/lib/scout-raptor-cast-reference'
 import { matchLocationEntity } from '~/lib/set-lock'
 import type { CreativeProject, ProjectAspectRatio } from '~/types/creative-project'
 import type { CreativeShot } from '~/types/creative-shot'
@@ -1197,8 +1088,6 @@ function stashedPanelPrefill (): VideoGenerationPrefill | null {
   return readVideoGenerationPrefill()
 }
 
-const boot = import.meta.client ? stashedPanelPrefill() : null
-
 const panelProjectId = computed(() => {
   const v = typeof route.query.projectId === 'string' ? route.query.projectId.trim() : ''
   return PB_ID.test(v) ? v : ''
@@ -1224,19 +1113,13 @@ const error = computed(() => {
 
 const models = computed(() => data.value?.models ?? [])
 
-const prompt = ref(boot?.prompt?.trim() ?? '')
-const negativePrompt = ref(boot?.negativePrompt?.trim() ?? '')
+const prompt = ref('')
+const negativePrompt = ref('')
 const timelineKeyframes = ref<VideoTimelineKeyframe[]>(
   seedTimelineFromStartEnd({
-    durationSeconds: boot?.durationSeconds
-      ? (parseVideoGenerationDurationSeconds(boot.durationSeconds) || defaultDurationFromPrefs())
-      : defaultDurationFromPrefs(),
-    startFrameUrl: boot?.startFrameUrl
-      ? appendPlaybackAccessToken(boot.startFrameUrl.trim(), getAuthToken())
-      : null,
-    endFrameUrl: boot?.endFrameUrl
-      ? appendPlaybackAccessToken(boot.endFrameUrl.trim(), getAuthToken())
-      : null
+    durationSeconds: defaultDurationFromPrefs(),
+    startFrameUrl: null,
+    endFrameUrl: null
   })
 )
 
@@ -1253,17 +1136,14 @@ function setTimelineAnchorFrame (anchor: 'start' | 'end', url: string | null) {
   if (!target) return
   timelineKeyframes.value = updateTimelineKeyframe(timelineKeyframes.value, target.id, { imageUrl: url }, dur)
 }
-const aspectRatio = ref<'16:9' | '9:16' | '1:1'>(
-  defaultAspectRatioFromPrefs(boot?.aspectRatio)
-)
-const durationSeconds = ref<number>(
-  defaultDurationFromPrefs(boot?.durationSeconds)
-)
+const aspectRatio = ref<'16:9' | '9:16' | '1:1'>(defaultAspectRatioFromPrefs())
+const durationSeconds = ref<number>(defaultDurationFromPrefs())
 const resolution = ref<VideoToolResolution>(defaultResolutionFromPrefs())
-const includeSpokenDialogue = ref(false)
 type DialogueTurnDraft = {
   id: string
   speakerId: string
+  /** When cast id is missing (e.g. RAPTOR), keep bible name for API. */
+  speakerName?: string
   line: string
   tone: string
 }
@@ -1271,11 +1151,17 @@ function newDialogueTurn (partial?: Partial<DialogueTurnDraft>): DialogueTurnDra
   return {
     id: `dlg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
     speakerId: partial?.speakerId || '',
+    speakerName: (partial?.speakerName || '').trim() || undefined,
     line: partial?.line || '',
     tone: partial?.tone || 'neutral'
   }
 }
 const dialogueTurns = ref<DialogueTurnDraft[]>([newDialogueTurn()])
+/** Shot prefill / clip edit — merged at generate; no spoken-dialogue checkbox in the UI. */
+const includeSpokenDialogue = computed(() =>
+  dialogueTurns.value.some((t) => (t.line || '').trim())
+)
+const hasStructuredDialogue = includeSpokenDialogue
 const includeAmbientSound = ref(false)
 const ambientSoundPrompt = ref('')
 const generatingSoundscape = ref(false)
@@ -1332,15 +1218,9 @@ const modelsPrefsHydrated = ref(false)
 const formError = ref('')
 const generating = ref(false)
 const doneCount = ref(0)
-const saveToProject = ref(boot?.saveToProject ?? true)
-const selectedProjectId = ref(
-  panelProjectId.value ||
-    (boot?.projectId && PB_ID.test(boot.projectId) ? boot.projectId : '')
-)
-const pinnedProjectId = ref(
-  panelProjectId.value ||
-    (boot?.projectId && PB_ID.test(boot.projectId) ? boot.projectId : '')
-)
+const saveToProject = ref(true)
+const selectedProjectId = ref(panelProjectId.value || '')
+const pinnedProjectId = ref(panelProjectId.value || '')
 const slotByModel = reactive<Record<string, Slot>>({})
 const uiPhase = ref<UiPhase>('form')
 const formStep = ref<FormStep>('setup')
@@ -1350,7 +1230,7 @@ const keepingClip = ref(false)
 const replacingClip = ref(false)
 const discardingRun = ref(false)
 const downloadingClip = ref(false)
-const panelPrefill = ref<VideoGenerationPrefill | null>(boot)
+const panelPrefill = ref<VideoGenerationPrefill | null>(null)
 
 const prefillBanner = ref('')
 /** False until applyVideoGenerationPrefill runs (stash or panel API) so dialogue/location/edit flags hydrate. */
@@ -1358,12 +1238,10 @@ const prefillApplied = ref(false)
 const loadingPanelPrefill = ref(false)
 
 const pickerSceneId = ref(
-  (typeof route.query.sceneId === 'string' ? route.query.sceneId.trim() : '') ||
-    (boot?.sceneId || '')
+  typeof route.query.sceneId === 'string' ? route.query.sceneId.trim() : ''
 )
 const pickerShotId = ref(
-  (typeof route.query.shotId === 'string' ? route.query.shotId.trim() : '') ||
-    (boot?.shotId || '')
+  typeof route.query.shotId === 'string' ? route.query.shotId.trim() : ''
 )
 const pickerScenes = ref<CreativeSceneListItem[]>([])
 const pickerShots = ref<CreativeShot[]>([])
@@ -1422,12 +1300,8 @@ const {
   loadError: locationRefsError
 } = useProjectLocationRefs(characterProjectId)
 
-const selectedCharacterIds = ref<string[]>(
-  boot?.characterIds?.filter(id => PB_ID.test(id)) ?? []
-)
-const selectedLocationIds = ref<string[]>(
-  boot?.locationId && PB_ID.test(boot.locationId) ? [boot.locationId] : []
-)
+const selectedCharacterIds = ref<string[]>([])
+const selectedLocationIds = ref<string[]>([])
 const suppressCastPromptRefresh = ref(false)
 const refreshingPromptForCast = ref(false)
 const initialSceneSelectionApplied = ref(false)
@@ -1598,20 +1472,46 @@ const castPlateReferenceUrls = computed(() => {
   )
 })
 
-/** One labeled headshot per selected person, with their cast-bible description. */
+function videoCastReferenceDescription (c: (typeof projectCharacterRefs.value)[number]): string {
+  if (isMooseDogCharacterName(c.name)) {
+    return mooseDogVideoReferenceDescription(
+      formatCastLineForProductionPrompt(castMemberToVisualInput(c))
+    )
+  }
+  if (isScoutRaptorCharacterName(c.name)) {
+    return scoutRaptorVideoReferenceDescription(
+      formatCastLineForProductionPrompt(castMemberToVisualInput(c))
+    )
+  }
+  let description = formatCastLineForProductionPrompt(castMemberToVisualInput(c))
+  if (/\bbloodhound\b/i.test(description)) {
+    description = `${description} ANIMAL LOCK: bloodhound — long droopy ears, heavy jowls, brown coat; one dog only.`
+  }
+  return description
+}
+
+/** One labeled headshot per selected cast member, with cast-bible description. */
 const castVideoReferences = computed(() => {
   const ids = new Set(effectiveCharacterIds.value)
-  return projectCharacterRefs.value
+  const fromCast = projectCharacterRefs.value
     .filter((c) => ids.has(c.id))
     .map((c) => {
       const imageUrl = (c.portraitUrl || c.plateUrls?.[0] || '').trim()
       return {
-        name: c.name,
-        description: formatCastLineForProductionPrompt(castMemberToVisualInput(c)),
+        name: isMooseDogCharacterName(c.name)
+          ? MOOSE_DOG_REFERENCE_NAME
+          : isScoutRaptorCharacterName(c.name)
+            ? SCOUT_RAPTOR_REFERENCE_NAME
+            : c.name,
+        description: videoCastReferenceDescription(c),
         imageUrl
       }
     })
     .filter((c) => c.imageUrl)
+  const supplements = (panelPrefill.value?.panelCastSupplements || []).filter(
+    (s) => s.imageUrl?.trim()
+  )
+  return [...fromCast, ...supplements]
 })
 
 const locationPlateReferenceUrls = computed(() => {
@@ -1673,27 +1573,14 @@ function resolvedDialogueTurns () {
   return dialogueTurns.value
     .map((t) => ({
       speakerId: t.speakerId.trim(),
-      speakerName: dialogueSpeakerNameFor(t.speakerId),
+      speakerName:
+        dialogueSpeakerNameFor(t.speakerId)
+        || (t.speakerName || '').trim()
+        || '',
       line: t.line.trim(),
       tone: t.tone.trim()
     }))
     .filter((t) => t.line)
-}
-
-function addDialogueTurn () {
-  if (dialogueTurns.value.length >= 6) return
-  const options = dialogueSpeakerOptions.value
-  const used = new Set(dialogueTurns.value.map((t) => t.speakerId).filter(Boolean))
-  const nextSpeaker =
-    options.find((c) => !used.has(c.id))?.id
-    || options[0]?.id
-    || ''
-  dialogueTurns.value.push(newDialogueTurn({ speakerId: nextSpeaker }))
-}
-
-function removeDialogueTurn (id: string) {
-  if (dialogueTurns.value.length <= 1) return
-  dialogueTurns.value = dialogueTurns.value.filter((t) => t.id !== id)
 }
 
 function voiceNoteFor (speakerId: string): string {
@@ -1707,9 +1594,34 @@ function voiceLocksForShot () {
   const pool = ids.size
     ? projectCharacterRefs.value.filter(c => ids.has(c.id))
     : dialogueSpeakerOptions.value
-  return pool
+  const locks: Array<{ name: string; voiceDescription: string }> = pool
     .filter(c => (c.voiceDescription || '').trim())
-    .map(c => ({ name: c.name, voiceDescription: c.voiceDescription || '' }))
+    .map(c => ({ name: c.name, voiceDescription: (c.voiceDescription || '').trim() }))
+
+  const turns = resolvedDialogueTurns()
+  const spokenIds = new Set(turns.map((t) => t.speakerId).filter(Boolean))
+  for (const id of spokenIds) {
+    const c = projectCharacterRefs.value.find((x) => x.id === id)
+    if (!c?.voiceDescription?.trim()) continue
+    if (locks.some((l) => l.name.toLowerCase() === c.name.toLowerCase())) continue
+    locks.push({ name: c.name, voiceDescription: c.voiceDescription.trim() })
+  }
+
+  // Raptor mimic uses Claude timbre — not a separate voice bible on the creature.
+  const mimicFromCreature = turns.some(
+    (t) => /raptor|scout/i.test(t.speakerName || '') && t.line.trim()
+  )
+  if (mimicFromCreature) {
+    const claude =
+      projectCharacterRefs.value.find((c) => /^claude$/i.test(c.name.trim()))
+      || projectCharacterRefs.value.find((c) => /claude/i.test(c.name))
+    const voice = claude?.voiceDescription?.trim()
+    if (voice && !locks.some((l) => /claude/i.test(l.name))) {
+      locks.push({ name: claude!.name, voiceDescription: voice })
+    }
+  }
+
+  return locks
 }
 
 function syncDialogueSpeakerSelection () {
@@ -1734,10 +1646,6 @@ function ensureDialogueTurns () {
 watch(dialogueSpeakerOptions, () => {
   syncDialogueSpeakerSelection()
 }, { deep: true })
-
-watch(includeSpokenDialogue, (on) => {
-  if (on) ensureDialogueTurns()
-})
 
 let refreshPromptTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -1952,6 +1860,13 @@ const resolutionHint = computed(() => {
 watch(
   [durationOptions, exactDurationRange],
   () => {
+    if (prefillApplied.value && panelPrefill.value?.durationSeconds) {
+      const fromPanel = parseVideoGenerationDurationSeconds(panelPrefill.value.durationSeconds)
+      if (fromPanel !== undefined) {
+        durationSeconds.value = fromPanel
+        return
+      }
+    }
     const range = exactDurationRange.value
     if (range) {
       const n = Math.floor(Number(durationSeconds.value))
@@ -2119,11 +2034,11 @@ function hydrateVideoGenerationPrefs () {
     modelsPrefsHydrated.value = true
   }
 
-  if (!prefillApplied.value && !boot?.aspectRatio) {
+  if (!prefillApplied.value && !panelPrefill.value?.aspectRatio) {
     const ar = parseVideoGenerationAspectRatio(prefs.aspectRatio)
     if (ar) aspectRatio.value = ar
   }
-  if (!prefillApplied.value && !boot?.durationSeconds) {
+  if (!prefillApplied.value && !panelPrefill.value?.durationSeconds) {
     const dur = parseVideoGenerationDurationSeconds(prefs.durationSeconds)
     if (dur) durationSeconds.value = dur
   }
@@ -2177,7 +2092,6 @@ watch(primaryModelId, (id) => {
   compareModelIds.value = compareModelIds.value.filter(mid => mid !== id)
   const m = models.value.find(x => x.id === id)
   if (!m?.generateAudio) {
-    includeSpokenDialogue.value = false
     includeAmbientSound.value = false
   }
 })
@@ -2189,6 +2103,9 @@ watch(durationSeconds, (next, prev) => {
     Number(prev),
     Number(next)
   )
+  prompt.value = scaleActTimingsInMotionPrompt(prompt.value, Number(next))
+  prompt.value = appendClipPacingDirective(prompt.value, Number(next))
+  applyActBeatsToTimeline(prompt.value)
 })
 
 function openCreateProjectModal () {
@@ -2241,7 +2158,14 @@ async function submitCreateProject () {
 
 function applyVideoGenerationPrefill (p: VideoGenerationPrefill) {
   panelPrefill.value = p
-  prompt.value = p.prompt.trim()
+  const durForPrompt =
+    typeof p.durationSeconds === 'number'
+      ? parseVideoGenerationDurationSeconds(p.durationSeconds) || durationSeconds.value
+      : durationSeconds.value
+  let nextPrompt = p.prompt.trim()
+  nextPrompt = scaleActTimingsInMotionPrompt(nextPrompt, durForPrompt)
+  nextPrompt = appendClipPacingDirective(nextPrompt, durForPrompt)
+  prompt.value = nextPrompt
   negativePrompt.value = (p.negativePrompt || '').trim()
   const editingClip = isVideoEditPrefill(p)
   timelineKeyframes.value = seedTimelineFromStartEnd({
@@ -2276,21 +2200,18 @@ function applyVideoGenerationPrefill (p: VideoGenerationPrefill) {
   selectedCharacterIds.value = (p.characterIds || []).filter(id => PB_ID.test(id))
   suppressCastPromptRefresh.value = false
   selectedLocationIds.value = p.locationId && PB_ID.test(p.locationId) ? [p.locationId] : []
-  includeSpokenDialogue.value = p.includeSpokenDialogue === true
   includeAmbientSound.value = p.includeAmbientSound === true
   ambientSoundPrompt.value = (p.ambientSoundPrompt || '').trim()
   if (p.dialogueTurns?.length) {
     dialogueTurns.value = p.dialogueTurns.map((t) =>
       newDialogueTurn({
         speakerId: (t.speakerId || '').trim(),
+        speakerName: (t.speakerName || '').trim(),
         line: (t.line || '').trim(),
         tone: (t.tone || 'neutral').trim() || 'neutral'
       })
     )
     if (!dialogueTurns.value.length) dialogueTurns.value = [newDialogueTurn()]
-    if (dialogueTurns.value.some((t) => t.line.trim())) {
-      includeSpokenDialogue.value = true
-    }
   } else if (isVideoEditPrefill(p)) {
     dialogueTurns.value = [newDialogueTurn()]
   }
@@ -2313,6 +2234,7 @@ function applyVideoGenerationPrefill (p: VideoGenerationPrefill) {
       ? `Opened from project storyboard — “${label}”. Prompt and frames are prefilled; confirm setup, then continue to the prompt.`
       : 'Opened from a project panel — prompt and frames are prefilled; confirm setup, then continue to the prompt.'
   }
+  applyActBeatsToTimeline(p.prompt.trim())
   formStep.value = 'setup'
 }
 
@@ -2445,7 +2367,7 @@ async function fetchPanelPrefillFromApi (): Promise<boolean> {
 
 function tryApplyStashedPrefill (): boolean {
   if (prefillApplied.value || !import.meta.client) return false
-  const payload = stashedPanelPrefill() || boot
+  const payload = stashedPanelPrefill()
   if (!payload) return false
   if (
     !payload.prompt?.trim() &&
@@ -2704,8 +2626,11 @@ const negativeDeliveryHint = computed(() => {
 })
 
 function resolvedGenerationPrompt (): string {
+  const dur = durationSeconds.value
+  let motion = scaleActTimingsInMotionPrompt(prompt.value, dur)
+  motion = appendClipPacingDirective(motion, dur)
   const withAudio = resolveVideoGenerationUserPrompt({
-    prompt: prompt.value,
+    prompt: motion,
     includeSpokenDialogue: includeSpokenDialogue.value,
     dialogueTurns: resolvedDialogueTurns(),
     voiceLocks: voiceLocksForShot(),
@@ -2715,8 +2640,36 @@ function resolvedGenerationPrompt (): string {
   return appendKeyframeTimelineGuidance(
     withAudio,
     timelineKeyframes.value,
-    durationSeconds.value
+    dur
   )
+}
+
+function applyActBeatsToTimeline (motionText: string) {
+  const beats = actBeatsForTimeline(motionText, durationSeconds.value)
+  if (beats.length < 2) return
+  const dur = durationSeconds.value
+  let frames = sortTimelineKeyframes(timelineKeyframes.value)
+  const hasMidNotes = frames.some(
+    (f) => f.atSeconds > 0.05 && Math.abs(f.atSeconds - dur) >= 0.05 && (f.note || '').trim()
+  )
+  if (hasMidNotes) return
+  for (const beat of beats.slice(0, -1)) {
+    if (beat.atSeconds <= 0.05 || Math.abs(beat.atSeconds - dur) < 0.05) continue
+    const existing = frames.find((f) => Math.abs(f.atSeconds - beat.atSeconds) < 0.25)
+    if (existing) {
+      if (!(existing.note || '').trim()) {
+        frames = updateTimelineKeyframe(frames, existing.id, { note: beat.note }, dur)
+      }
+      continue
+    }
+    frames.push({
+      id: `act-${beat.atSeconds}`,
+      atSeconds: beat.atSeconds,
+      imageUrl: null,
+      note: beat.note
+    })
+  }
+  timelineKeyframes.value = sortTimelineKeyframes(frames)
 }
 
 const dialogueTurnsReady = computed(() => {
@@ -3169,7 +3122,13 @@ async function onSubmit () {
 
   const anyOk = successfulResults.value.length > 0
   if (!anyOk) {
-    toast.showToast('All models failed — adjust prompt or try another model.', 'error')
+    const detail = failedResults.value[0]?.error?.trim()
+    toast.showToast(
+      detail
+        ? `All models failed: ${detail.length > 220 ? `${detail.slice(0, 217)}…` : detail}`
+        : 'All models failed — adjust prompt or try another model.',
+      'error'
+    )
   }
 }
 

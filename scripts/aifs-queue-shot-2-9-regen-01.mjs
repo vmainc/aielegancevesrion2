@@ -239,6 +239,38 @@ function neutralTrailerAssetId () {
   )
 }
 
+async function ensureCanonicalClaudePlates () {
+  const head = await pb.collection('project_assets').getOne(CLAUDE_HEADSHOT_ASSET)
+  const headMeta = { ...(head.metadata || {}), featured: true, identity_authority: 'headshot_main' }
+  if (!head.metadata?.featured) {
+    await pb.collection('project_assets').update(CLAUDE_HEADSHOT_ASSET, { metadata: headMeta })
+    console.log('Featured HEADSHOT MAIN:', CLAUDE_HEADSHOT_ASSET)
+  }
+  const neutralId = neutralTrailerAssetId()
+  try {
+    const neutral = await pb.collection('project_assets').getOne(neutralId)
+    const neutralMeta = {
+      ...(neutral.metadata || {}),
+      claude_neutral_trailer_ref: true,
+      source: neutral.metadata?.source || 'claude_neutral_trailer_ref',
+      shot_2_9_identity_led: true
+    }
+    await pb.collection('project_assets').update(neutralId, { metadata: neutralMeta })
+  } catch {
+    /* optional upload path */
+  }
+  try {
+    const woods = await pb.collection('project_assets').getOne(CLAUDE_TRAILER_FACE_ASSET)
+    if (woods.metadata?.featured) {
+      const woodsMeta = { ...(woods.metadata || {}), featured: false, shot_2_9_superseded: true }
+      await pb.collection('project_assets').update(CLAUDE_TRAILER_FACE_ASSET, { metadata: woodsMeta })
+      console.log('Demoted woods trailer face for panel:', CLAUDE_TRAILER_FACE_ASSET)
+    }
+  } catch {
+    /* legacy asset optional */
+  }
+}
+
 async function patchShotPrompts ({ sceneId, shotId, videoPrompt, negativePrompt }) {
   await fetch(`${BASE}/api/projects/${PID}/scenes/${sceneId}/shots/${shotId}`, {
     method: 'PATCH',
@@ -339,6 +371,7 @@ async function queueIdentityLed () {
 async function stageIdentityLed () {
   const SCENE = process.env.SHOT_29_SCENE || SCENE_ID_APPROVED
   const SHOT = process.env.SHOT_29_SHOT || SHOT_ID_APPROVED
+  await ensureCanonicalClaudePlates()
   const shotRow = await pb.collection('creative_shots').getOne(SHOT)
   const shots = await pb.collection('creative_shots').getFullList({
     filter: `scene="${SCENE}"`,

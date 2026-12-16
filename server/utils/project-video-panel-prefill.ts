@@ -1,5 +1,6 @@
 import { createError } from 'h3'
 import type PocketBase from 'pocketbase'
+import { castNameAppearsInText } from '~/lib/cast-name-convention'
 import {
   buildFullVideoGenerationPrompt,
   findCharactersInShot,
@@ -13,7 +14,7 @@ import {
   stripStrictExclusionsFromPrompt
 } from '~/lib/video-negative-prompt'
 import { mapStoryboardFrameAssetsToShots } from '~/lib/storyboard-panel-assets'
-import { snapToStoryboardClipSeconds } from '~/lib/storyboard-video-duration'
+import { videoPanelPrefillDurationSeconds } from '~/lib/video-panel-prefill-duration'
 import { projectAssetMediaPath } from '~/lib/project-asset-playback-url'
 import { resolveSetLock } from '~/lib/set-lock'
 import { pbRecordToBibleEntity } from '~/server/utils/bible-entity-map'
@@ -24,6 +25,13 @@ import { listProjectAssetsForProject } from '~/server/utils/list-project-assets-
 import { pbRecordToProjectAsset } from '~/server/utils/project-asset-map'
 import { resolveProductionBibleForGeneration } from '~/server/utils/resolve-production-bible-for-generation'
 import { mergeProductionBibleGenerationOptions } from '~/lib/production-bible-generation-context'
+import { splitEmbeddedSpokenDialogueForVideoForm } from '~/lib/video-generation-audio-policy'
+import { normalizeCharacterNameKey } from '~/lib/cast-name-convention'
+import {
+  appendClipPacingDirective,
+  scaleActTimingsInMotionPrompt
+} from '~/lib/video-clip-act-timing'
+import { dialoguePrefillForShot } from '~/lib/project-shot-dialogue-prefill'
 import type { VideoGenerationPrefill } from '~/lib/video-generation-prefill'
 import type { ProjectAspectRatio } from '~/types/creative-project'
 
@@ -210,7 +218,7 @@ export async function buildVideoPanelPrefill (input: {
     const allowed = new Set(characterIdsFilter.filter(Boolean))
     cast = cast.filter((c) => allowed.has(c.id))
   } else {
-    // Only people named in this shot. An empty match must not fall back to the project cast.
+    // Union storyboard still + motion prompt cast lines (e.g. CLAUDE on still, RAPTOR on video).
     cast = findCharactersInShot(shot, cast)
   }
   const castMembers = cast.map(c => projectCharacterRefToCastMember(c))
@@ -267,7 +275,7 @@ export async function buildVideoPanelPrefill (input: {
     applyProjectLook
   }).trim()
 
-  const prompt = negativePrompt
+  let prompt = negativePrompt
     ? stripStrictExclusionsFromPrompt(fullPrompt)
     : fullPrompt
 
@@ -275,13 +283,77 @@ export async function buildVideoPanelPrefill (input: {
     throw createError({ statusCode: 400, message: 'This panel has no production prompt yet.' })
   }
 
+  const dialogueSplit = splitEmbeddedSpokenDialogueForVideoForm(prompt || fullPrompt)
+  prompt = dialogueSplit.prompt || prompt || fullPrompt
+
+  const clipSeconds = videoPanelPrefillDurationSeconds(Number(shot.durationSeconds) || 5)
+  prompt = scaleActTimingsInMotionPrompt(prompt, clipSeconds)
+  prompt = appendClipPacingDirective(prompt, clipSeconds)
+
+  if (characterIdsFilter === undefined && dialogueSplit.dialogueTurns.length) {
+    const speakerNames = dialogueSplit.dialogueTurns
+      .map((t) => (t.speakerName || '').trim())
+      .filter(Boolean)
+    if (speakerNames.length) {
+      cast = findCharactersInShot(shot, cast, { extraNames: speakerNames })
+    }
+  }
+
+  const castByName = new Map(
+    cast.map((c) => [normalizeCharacterNameKey(c.name), c.id] as const)
+  )
+  const dialogueSource =
+    dialogueSplit.dialogueTurns.length > 0
+      ? dialogueSplit.dialogueTurns
+      : dialoguePrefillForShot(shotId) || []
+
+  const panelCastSupplements: NonNullable<VideoGenerationPrefill['panelCastSupplements']> = []
+  const startMeta =
+    startAsset.metadata && typeof startAsset.metadata === 'object'
+      ? (startAsset.metadata as Record<string, unknown>)
+      : {}
+  const neutralTrailerAssetId =
+    typeof startMeta.claude_neutral_trailer_asset === 'string'
+      ? startMeta.claude_neutral_trailer_asset.trim()
+      : ''
+  if (neutralTrailerAssetId && neutralTrailerAssetId !== startAsset.id) {
+    panelCastSupplements.push({
+      name: 'CLAUDE',
+      description:
+        'Neutral trailer face/hair lock — calm expression, salt-and-pepper beard with brown, messy dark-brown/grey hair. Wardrobe comes from motion prompt and master plate (olive/tan work shirt), not trailer denim.',
+      imageUrl: projectAssetMediaPath(projectId, neutralTrailerAssetId)
+    })
+  }
+
+  const dialogueTurns =
+    dialogueSource.length > 0
+      ? dialogueSource.map((t) => {
+          const key = normalizeCharacterNameKey((t.speakerName || '').replace(/\(.*\)/, '').trim())
+          let speakerId = t.speakerId || (key ? castByName.get(key) : undefined)
+          if (!speakerId && key) {
+            const fuzzy = cast.find(
+              (c) =>
+                normalizeCharacterNameKey(c.name) === key ||
+                castNameAppearsInText(c.name, t.speakerName || '')
+            )
+            speakerId = fuzzy?.id
+          }
+          return {
+            speakerId,
+            speakerName: t.speakerName || undefined,
+            line: t.line,
+            tone: t.tone || 'neutral'
+          }
+        })
+      : undefined
+
   return {
-    prompt: prompt || fullPrompt,
+    prompt,
     negativePrompt: negativePrompt || undefined,
     startFrameUrl: projectAssetMediaPath(projectId, startAsset.id),
     endFrameUrl: endAsset?.id ? projectAssetMediaPath(projectId, endAsset.id) : undefined,
     aspectRatio: projectAspectForVideo(project.aspectRatio),
-    durationSeconds: snapToStoryboardClipSeconds(Number(shot.durationSeconds) || 5),
+    durationSeconds: videoPanelPrefillDurationSeconds(Number(shot.durationSeconds) || 5),
     projectId,
     saveToProject: true,
     shotTitle: shot.title || undefined,
@@ -290,6 +362,12 @@ export async function buildVideoPanelPrefill (input: {
     characterIds: cast.map((c) => c.id),
     locationId,
     source: 'project_video_panel',
-    productionBibleContext: productionBible ?? undefined
+    productionBibleContext: productionBible ?? undefined,
+    includeSpokenDialogue:
+      dialogueSplit.includeSpokenDialogue || (dialogueTurns?.length ? true : undefined),
+    includeAmbientSound: dialogueSplit.includeAmbientSound || undefined,
+    ambientSoundPrompt: dialogueSplit.ambientSoundPrompt,
+    dialogueTurns,
+    panelCastSupplements: panelCastSupplements.length ? panelCastSupplements : undefined
   }
 }
