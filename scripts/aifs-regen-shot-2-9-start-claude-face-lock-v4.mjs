@@ -22,6 +22,8 @@ const CLAUDE_ID = 'jqzzmzmdjpfrp57'
 const BASE = 'https://aifilmstud.io'
 const MODEL = process.env.IMAGE_MODEL || 'nano-banana-2'
 const REFINE_MODEL = process.env.IMAGE_REFINE_MODEL || MODEL
+/** Pass 2 often drifts props; default off — set SHOT_29_V4_REFINE_PASS=1 to enable. */
+const REFINE_PASS = /^(1|true|yes)$/i.test(String(process.env.SHOT_29_V4_REFINE_PASS || ''))
 
 const PROJECT_STORE =
   process.env.AIFS_PROJECT_STORE ||
@@ -51,10 +53,12 @@ Identity: weathered elderly American man — neutral calm expression, messy dark
 
 Blend: seamless photoreal skin at hairline, temples, jaw, and collar — soft feathered transition into the tan shirt; zero sticker edges, zero hard oval mask, zero pasted cutout look.
 
+Do NOT add shotgun, rifle, or any prop not visible in the continuity frame. Hands and props must match continuity exactly.
+
 ONE locked still, 16:9, 1080p look, no subtitles, no text, no caption burn-in.`
 
 const PASS2_PROMPT = `Cast in this panel: CLAUDE only.
-FULL-FRAME PHOTOREAL REFINE of the attached draft still — keep every pixel of body, shirt, woods, flashlight, and background unchanged.
+FULL-FRAME PHOTOREAL REFINE of the attached draft still — pixel-lock body pose, arms, hands, flashlight, shirt, jeans, path, and background to the continuity master; do NOT add or remove objects (NO shotgun, NO rifle, NO new props).
 
 Fix only the head region if needed: shrink any oversized face to match the continuity master head scale (same distance as master @ 00:05 — not a big pasted portrait head). Reblend hair and beard edges with soft feathering into neck and shirt collar. Match lighting direction from the continuity reference.
 
@@ -206,14 +210,19 @@ const pass1Buf = await generateStill({
 
 const pass1Data = `data:image/jpeg;base64,${pass1Buf.toString('base64')}`
 
-const outBuf = await generateStill({
-  prompt: PASS2_PROMPT,
-  model: REFINE_MODEL,
-  referenceImageUrl: pass1Data,
-  referenceImageUrls: [neutralFaceData],
-  continuityReferenceImageUrls: [continuityData],
-  label: 'face-lock v4 pass 2 (full-frame refine)'
-})
+let outBuf = pass1Buf
+if (REFINE_PASS) {
+  outBuf = await generateStill({
+    prompt: PASS2_PROMPT,
+    model: REFINE_MODEL,
+    referenceImageUrl: pass1Data,
+    referenceImageUrls: [neutralFaceData],
+    continuityReferenceImageUrls: [continuityData],
+    label: 'face-lock v4 pass 2 (full-frame refine)'
+  })
+} else {
+  console.log('Skipping pass 2 (set SHOT_29_V4_REFINE_PASS=1 to enable)')
+}
 
 writeFileSync(OUT_JPG, outBuf)
 console.log('Saved:', OUT_JPG)
@@ -241,7 +250,7 @@ const metadata = {
   canonical_2_9_regen_01: true,
   model_id: MODEL,
   refine_model_id: REFINE_MODEL,
-  generation_passes: 2
+  generation_passes: REFINE_PASS ? 2 : 1
 }
 
 const title = '2_9 R1 — start (Claude face lock v4 · scale + blend @ 00:05)'
