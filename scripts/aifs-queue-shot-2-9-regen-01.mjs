@@ -49,10 +49,15 @@ const FACE_LOCK_V2_JPG =
 const FACE_LOCK_V3_JPG =
   process.env.SHOT_29_FACE_LOCK_V3 ||
   `${PROJECT_STORE}/media/shot-2-9-regen-01/start_frame_claude_face_lock_v3.jpg`
+const FACE_LOCK_V4_JPG =
+  process.env.SHOT_29_FACE_LOCK_V4 ||
+  `${PROJECT_STORE}/media/shot-2-9-regen-01/start_frame_claude_face_lock_v4.jpg`
 const FACE_LOCK_APPROVED_JPG =
-  FACE_LOCK_VERSION >= 3
-    ? process.env.SHOT_29_FACE_LOCK || FACE_LOCK_V3_JPG
-    : process.env.SHOT_29_FACE_LOCK || FACE_LOCK_V2_JPG
+  FACE_LOCK_VERSION >= 4
+    ? process.env.SHOT_29_FACE_LOCK || FACE_LOCK_V4_JPG
+    : FACE_LOCK_VERSION >= 3
+      ? process.env.SHOT_29_FACE_LOCK || FACE_LOCK_V3_JPG
+      : process.env.SHOT_29_FACE_LOCK || FACE_LOCK_V2_JPG
 const IDENTITY_JPG =
   process.env.SHOT_29_IDENTITY ||
   `${PROJECT_STORE}/media/shot-2-9-regen-01/identity_claude_hero_green_screen.jpg`
@@ -68,6 +73,9 @@ EXT. NIGHT — EXTERIOR ONLY. Photoreal cinematic ONE locked continuous shot mat
 
 const MOTION_FACE_LOCK_V3 = `Exactly 4 seconds. Cast in this panel: CLAUDE.
 EXT. NIGHT — EXTERIOR ONLY. Photoreal cinematic ONE locked continuous shot matching the approved face-lock v3 start still @ 00:05 master: Claude on a moonlit woods path, subtle turn or settle toward camera, flashlight spill on dry tan leafless brush, lifted blacks — olive-grey/tan button work shirt (sandy work shirt, not charcoal, not dark denim), neutral calm expression, messy dark-brown/grey hair, salt-and-pepper beard with visible brown (not solid white wizard bush, not Kris Kristofferson KK look), weathered elderly American face from approved neutral trailer identity — NOT country-icon square jaw, NOT a different actor. Hold composition and light from the start frame; natural micro-motion only. Master splice window IN 00:04:00 OUT 00:08:00 on Shot_2_9_d457 — silent picture; keep master audio in the NLE. 24fps. 1080p 16:9. No subtitles.`
+
+const MOTION_FACE_LOCK_V4 = `Exactly 4 seconds. Cast in this panel: CLAUDE.
+EXT. NIGHT — EXTERIOR ONLY. Photoreal cinematic ONE locked continuous shot matching the approved face-lock v4 start still @ 00:05 master: Claude on a moonlit woods path, subtle turn or settle toward camera, flashlight spill on dry tan leafless brush, lifted blacks — olive-grey/tan button work shirt (sandy work shirt, not charcoal, not dark denim), neutral calm expression, messy dark-brown/grey hair, salt-and-pepper beard with visible brown (not solid white wizard bush, not Kris Kristofferson KK look), weathered elderly American face at correct medium-shot head scale from approved v4 still — NOT country-icon square jaw, NOT a different actor, NOT oversized pasted head. Hold composition and light from the start frame; natural micro-motion only. Master splice window IN 00:04:00 OUT 00:08:00 on Shot_2_9_d457 — silent picture; keep master audio in the NLE. 24fps. 1080p 16:9. No subtitles.`
 
 const NEGATIVE =
   'Kris Kristofferson likeness, Kris Kristofferson, KK face, pure white wizard beard, solid white bush beard, charcoal shirt, dark charcoal work shirt, black denim jacket, cap, hat, face drift, different actor, younger man, clean shaven, daylight, interior, comedy, jump cut, fast camera move, shaky cam, subtitles, captions'
