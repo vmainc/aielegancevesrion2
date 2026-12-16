@@ -23,8 +23,13 @@ const MODEL = 'bytedance/seedance-2.5'
 const DURATION = 4
 const CLAUDE_ID = 'jqzzmzmdjpfrp57'
 const CLAUDE_HEADSHOT_ASSET = 'j1g87nql478qna0'
+const CLAUDE_TRAILER_FACE_ASSET = '5nx9ar61ee8s9k5'
 const SCENE_HEADING = 'Shot 2_9 — NLE splice regens'
 const SHOT_TITLE = '2_9 — Regen #1 Claude drift (00:04–00:08)'
+/** Approved board (face-lock v2) — used when AIFS_CONFIRM_VIDEO_QUEUE=1 */
+const SCENE_ID_APPROVED = 'uixmx3kb5vqouc0'
+const SHOT_ID_APPROVED = 'bqvsgnb1a6tqdsj'
+const START_ASSET_APPROVED = 'bpu7ydo0v7t11nz'
 
 const PROJECT_STORE =
   process.env.AIFS_PROJECT_STORE ||
@@ -36,6 +41,9 @@ const MASTER_MP4 =
 const ANCHOR_JPG =
   process.env.SHOT_29_ANCHOR ||
   `${PROJECT_STORE}/media/shot-2-9-regen-01/anchor_00-04-750.jpg`
+const FACE_LOCK_V2_JPG =
+  process.env.SHOT_29_FACE_LOCK_V2 ||
+  `${PROJECT_STORE}/media/shot-2-9-regen-01/start_frame_claude_face_lock_v2.jpg`
 const IDENTITY_JPG =
   process.env.SHOT_29_IDENTITY ||
   `${PROJECT_STORE}/media/shot-2-9-regen-01/identity_claude_hero_green_screen.jpg`
@@ -43,8 +51,11 @@ const WORK =
   process.env.SHOT_29_WORK ||
   '/Users/doughigson/Movies/Alien Raptors/ALIEN_RAPTORS_work/refs/shot-2-9-regen-01'
 
-const MOTION = `Exactly 4 seconds. Cast in this panel: CLAUDE.
+const MOTION_ANCHOR = `Exactly 4 seconds. Cast in this panel: CLAUDE.
 EXT. NIGHT — EXTERIOR ONLY. Photoreal cinematic ONE locked continuous shot matching the start anchor: Claude from behind on a moonlit woods path, flashlight spill on dry tan leafless brush, lifted blacks. He turns from walking away toward camera over the full clip — olive-grey/tan button work shirt (sandy work shirt, not charcoal), wild grey hair, salt-and-pepper beard with visible brown in the beard (not solid white wizard bush), weathered elderly American face — NOT Kris Kristofferson, NOT a country-icon square jaw read. Subtle natural step and turn; match light direction from anchor into the frontal beat. Master splice window IN 00:04:00 OUT 00:08:00 on Shot_2_9_d457 — silent picture; keep master audio in the NLE. 24fps. 1080p 16:9. No subtitles.`
+
+const MOTION_FACE_LOCK_V2 = `Exactly 4 seconds. Cast in this panel: CLAUDE.
+EXT. NIGHT — EXTERIOR ONLY. Photoreal cinematic ONE locked continuous shot matching the approved face-lock start still @ 00:05 master: Claude on a moonlit woods path, subtle turn or settle toward camera, flashlight spill on dry tan leafless brush, lifted blacks — olive-grey/tan button work shirt (sandy work shirt, not charcoal, not dark denim), messy dark-brown/grey hair, salt-and-pepper beard with visible brown (not solid white wizard bush, not Kris Kristofferson KK look), weathered elderly American face minutes after prior woods action — NOT country-icon square jaw, NOT a different actor. Hold composition and light from the start frame; natural micro-motion only. Master splice window IN 00:04:00 OUT 00:08:00 on Shot_2_9_d457 — silent picture; keep master audio in the NLE. 24fps. 1080p 16:9. No subtitles.`
 
 const NEGATIVE =
   'Kris Kristofferson likeness, Kris Kristofferson, KK face, pure white wizard beard, solid white bush beard, charcoal shirt, dark charcoal work shirt, black denim jacket, cap, hat, face drift, different actor, younger man, clean shaven, daylight, interior, comedy, jump cut, fast camera move, shaky cam, subtitles, captions'
@@ -55,8 +66,14 @@ for (const line of readFileSync(ENV_PATH, 'utf8').split('\n')) {
   if (m) env[m[1].trim()] = m[2].trim().replace(/^["']|["']$/g, '')
 }
 
-for (const p of [MASTER_MP4, ANCHOR_JPG]) {
-  if (!existsSync(p)) throw new Error(`Missing required file: ${p}`)
+if (process.env.AIFS_CONFIRM_VIDEO_QUEUE) {
+  if (!existsSync(FACE_LOCK_V2_JPG)) {
+    throw new Error(`Missing approved start frame: ${FACE_LOCK_V2_JPG}`)
+  }
+} else {
+  for (const p of [MASTER_MP4, ANCHOR_JPG]) {
+    if (!existsSync(p)) throw new Error(`Missing required file: ${p}`)
+  }
 }
 
 const pb = new PocketBase(`${BASE}/pb`)
@@ -159,6 +176,104 @@ function claudeCharacterRefFromAsset () {
     imageUrl: `${BASE}/api/projects/${PID}/assets/${CLAUDE_HEADSHOT_ASSET}/media`
   }
 }
+
+async function queueApprovedFaceLockV2 () {
+  assertMayQueueAifsVideo()
+
+  const SCENE = process.env.SHOT_29_SCENE || SCENE_ID_APPROVED
+  const SHOT = process.env.SHOT_29_SHOT || SHOT_ID_APPROVED
+  const startAssetId = process.env.SHOT_29_START_ASSET || START_ASSET_APPROVED
+  const MOTION = MOTION_FACE_LOCK_V2
+
+  const startRow = await pb.collection('project_assets').getOne(startAssetId)
+  if (startRow.metadata?.shot_id && startRow.metadata.shot_id !== SHOT) {
+    throw new Error(`Start asset ${startAssetId} is not for shot ${SHOT}`)
+  }
+
+  await fetch(`${BASE}/api/projects/${PID}/scenes/${SCENE}/shots/${SHOT}`, {
+    method: 'PATCH',
+    headers: { Authorization: bearer, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      videoPrompt: MOTION,
+      negativePrompt: NEGATIVE,
+      durationSeconds: DURATION
+    })
+  })
+
+  const frameUrl = await stageLocalImage(FACE_LOCK_V2_JPG)
+  const claudeRef = claudeCharacterRefFromAsset()
+  const trailerUrl = `${BASE}/api/projects/${PID}/assets/${CLAUDE_TRAILER_FACE_ASSET}/media`
+  const extraRefs = []
+  if (existsSync(IDENTITY_JPG)) {
+    extraRefs.push(await stageLocalImage(IDENTITY_JPG))
+  }
+
+  const body = {
+    model: MODEL,
+    aspectRatio: '16:9',
+    resolution: '1080p',
+    projectId: PID,
+    sceneId: SCENE,
+    shotId: SHOT,
+    prompt: MOTION,
+    negativePrompt: NEGATIVE,
+    frameImageUrl: frameUrl,
+    durationSeconds: DURATION,
+    generateAudio: false,
+    includeSpokenDialogue: false,
+    characterReferences: [claudeRef],
+    referenceImageUrls: [claudeRef.imageUrl, trailerUrl, ...extraRefs]
+  }
+
+  const jobRes = await fetch(`${BASE}/api/generate/video`, {
+    method: 'POST',
+    headers: { Authorization: bearer, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  })
+  const jobText = await jobRes.text()
+  if (!jobRes.ok) throw new Error(`video ${jobRes.status} ${jobText.slice(0, 400)}`)
+  const job = JSON.parse(jobText)
+  const videoJobId = job.jobId || job.id || null
+  const panelUrl = studioPanelUrl(PID, SCENE, SHOT)
+  const statusUrl = videoJobId
+    ? `${BASE}/api/generate/video/status?jobId=${encodeURIComponent(videoJobId)}`
+    : null
+
+  const startMeta = {
+    ...(startRow.metadata || {}),
+    pending_approval: false,
+    video_job_id: videoJobId,
+    generation_status: job.status || 'queued',
+    canonical_2_9_regen_01: true
+  }
+  await pb.collection('project_assets').update(startAssetId, { metadata: startMeta })
+
+  const result = {
+    projectId: PID,
+    sceneId: SCENE,
+    shotId: SHOT,
+    storyboardStartAssetId: startAssetId,
+    claudeHeadshotAssetId: CLAUDE_HEADSHOT_ASSET,
+    claudeTrailerFaceHairAssetId: CLAUDE_TRAILER_FACE_ASSET,
+    model: MODEL,
+    durationSeconds: DURATION,
+    videoJobId,
+    status: job.status || 'queued',
+    panelUrl,
+    statusUrl,
+    storyboardUrl: `${BASE}/projects/${PID}/storyboard?scene=${SCENE}`
+  }
+  console.log('\nQueued Shot 2_9 regen #1 (face-lock v2 approved):', videoJobId)
+  console.log(JSON.stringify(result, null, 2))
+  return result
+}
+
+if (process.env.AIFS_CONFIRM_VIDEO_QUEUE) {
+  await queueApprovedFaceLockV2()
+  process.exit(0)
+}
+
+const MOTION = MOTION_ANCHOR
 
 const scene = await ensureScene()
 const { shot, panelIndex } = await ensureShot(scene.id)
@@ -276,50 +391,8 @@ console.log(JSON.stringify(result, null, 2))
 console.log('Panel (review settings, then Generate):', panelUrl)
 console.log('Storyboard:', storyboardUrl)
 
-if (!process.env.AIFS_CONFIRM_VIDEO_QUEUE) {
-  console.log('\nNo video job queued (credits protected).')
-  console.log(
-    'After you approve settings in the panel, click Generate — or run:'
-  )
-  console.log('  AIFS_CONFIRM_VIDEO_QUEUE=1 node scripts/aifs-queue-shot-2-9-regen-01.mjs')
-  process.exit(0)
-}
-
-assertMayQueueAifsVideo()
-
-const frameUrl = await stageLocalImage(ANCHOR_JPG)
-const claudeRef = claudeCharacterRefFromAsset()
-const extraRefs = []
-if (existsSync(IDENTITY_JPG)) {
-  extraRefs.push(await stageLocalImage(IDENTITY_JPG))
-}
-
-const body = {
-  model: MODEL,
-  aspectRatio: '16:9',
-  resolution: '1080p',
-  projectId: PID,
-  sceneId: SCENE,
-  shotId: SHOT,
-  prompt: MOTION,
-  negativePrompt: NEGATIVE,
-  frameImageUrl: frameUrl,
-  durationSeconds: DURATION,
-  generateAudio: false,
-  includeSpokenDialogue: false,
-  characterReferences: [claudeRef],
-  referenceImageUrls: [claudeRef.imageUrl, ...extraRefs]
-}
-
-const jobRes = await fetch(`${BASE}/api/generate/video`, {
-  method: 'POST',
-  headers: { Authorization: bearer, 'Content-Type': 'application/json' },
-  body: JSON.stringify(body)
-})
-const jobText = await jobRes.text()
-if (!jobRes.ok) throw new Error(`video ${jobRes.status} ${jobText.slice(0, 400)}`)
-const job = JSON.parse(jobText)
-result.videoJobId = job.jobId || job.id || null
-result.status = 'queued'
-console.log('\nQueued Shot 2_9 regen #1 job:', result.videoJobId)
-console.log(JSON.stringify(result, null, 2))
+console.log('\nNo video job queued (credits protected).')
+console.log(
+  'After you approve settings in the panel, click Generate — or run:'
+)
+console.log('  AIFS_CONFIRM_VIDEO_QUEUE=1 node scripts/aifs-queue-shot-2-9-regen-01.mjs')
