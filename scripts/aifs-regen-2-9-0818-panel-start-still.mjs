@@ -14,7 +14,6 @@ const SHOT = 'cumv24sd3ip51bx'
 const CLAUDE_ID = 'jqzzmzmdjpfrp57'
 const HEADSHOT_PB = 'j1g87nql478qna0'
 const NEUTRAL_PB = '2tizafugi499qq2'
-const SUPERSEDE_STARTS = ['gc1sr8jni24t8ka']
 const BASE = 'https://aifilmstud.io'
 const MODEL = process.env.IMAGE_MODEL || 'nano-banana-2'
 
@@ -25,17 +24,25 @@ const PROJECT_STORE =
 const LIKENESS_COORDINATOR = 'assets/23a6297e-6d50-4246-964f-00eaa79a6236.jpg'
 const LIKENESS_COORDINATOR_PATH = `${PROJECT_STORE}/${LIKENESS_COORDINATOR}`
 
+const VERSION = (process.env.SHOT_29_0818_START_VERSION || 'v2-lean').trim()
+const FACE_LOCK = /^(1|true|yes|face)$/i.test(String(process.env.SHOT_29_0818_FACE_LOCK ?? '1'))
 const CONTINUITY_JPG =
   process.env.SHOT_29_0818_CONTINUITY ||
-  `${PROJECT_STORE}/media/shot-2-9-regen-02/continuity_master_00-08-000.jpg`
+  `${PROJECT_STORE}/media/shot-2-9-regen-08-18/ut07-last-frame-extract.jpg`
 const HEADSHOT_JPG =
   process.env.SHOT_29_0818_HEADSHOT_LOCAL ||
   `${PROJECT_STORE}/media/claude-headshot-main-face-closeup.jpg`
+const NEUTRAL_FACE_CROP =
+  `${PROJECT_STORE}/media/shot-2-9-regen-01/claude_neutral_trailer_face_crop.jpg`
 const OUT_JPG =
   process.env.SHOT_29_0818_START_OUT ||
-  `${PROJECT_STORE}/media/shot-2-9-regen-08-18/panel-start-woods-walk-00-08.jpg`
+  `${PROJECT_STORE}/media/shot-2-9-regen-08-18/panel-start-woods-walk-${VERSION}.jpg`
+const SUPERSEDE = (process.env.SHOT_29_0818_SUPERSEDE || 'ph9gs9h5dfchd7b,gc1sr8jni24t8ka')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean)
 
-const PROMPT = `Cast in this panel: CLAUDE only.
+const PROMPT_GENERIC = `Cast in this panel: CLAUDE only.
 EXT. NIGHT — OUTDOOR WOODS ONLY. Photoreal cinematic STILL for image-to-video.
 
 LOCK ENVIRONMENT from the attached WOODS continuity frame only: moonlit forest path, dry leafless brush, flashlight beam on path — same as master Shot_2_9_d457 @ 00:08:000 after regen #1 OUT. NO trailer interior, NO doorway, NO porch, NO cabin wall, NO shotgun/rifle props, NO vehicle.
@@ -44,7 +51,20 @@ FRAMING: camera 10–15 feet back on the path — FULL BODY head-to-toe, Claude 
 
 FACE/BEARD from identity refs ONLY (ignore any background in identity refs): lean narrow jaw, hollow cheeks, wiry scraggly thin grey-dark tangled beard (NOT bushy white pillow beard, NOT puffy round full-moon face).
 
-16:9, 1080p cinematic still. No text, no subtitles, no moose, no dog.`
+16:9, 1080p cinematic still. No text, no subtitles, no moose, no dog.
+
+NEGATIVE (avoid): Kris Kristofferson, KK face, bushy white pillow beard, thick solid white wizard beard, puffy round cheeks, full moon fat face, trailer doorway, interior wall, porch.`
+
+const PROMPT_FACE_LOCK = `Cast in this panel: CLAUDE only.
+EXT. NIGHT — OUTDOOR WOODS ONLY. Photoreal cinematic STILL — pixel-lock the attached continuity frame: same camera distance (10–15 ft), full-body mid-stride walk on moonlit path, olive-tan sandy button work shirt (NOT charcoal denim), jeans, boots, flashlight beam, background trees/brush. Do NOT change body pose, legs, hands, or environment geometry.
+
+INPAINT ONLY head skin, hair, and beard inside the existing head silhouette. FACE IDENTITY from HEADSHOT MAIN reference (first ref): lean narrow jaw, hollow cheeks, wiry scraggly thin grey-dark tangled beard matching messy dark-brown/grey hair — NOT bushy white pillow beard, NOT puffy round Kris Kristofferson full-moon face. Neutral trailer ref is face/hair only — ignore its doorway background and dark denim.
+
+Seamless photoreal blend at hairline, temples, jaw, collar. 16:9 1080p. No subtitles.
+
+NEGATIVE: KK likeness, bushy white beard, fat round face, trailer interior, pasted portrait cutout, oversized head scale.`
+
+const PROMPT = FACE_LOCK ? PROMPT_FACE_LOCK : PROMPT_GENERIC
 
 const env = {}
 for (const line of readFileSync(ENV_PATH, 'utf8').split('\n')) {
@@ -77,16 +97,16 @@ function localDataUrl (path) {
 }
 
 const continuityData = localDataUrl(CONTINUITY_JPG)
+/** Character refs only — HEADSHOT first for face lock (never put woods plate here). */
 const identityUrls = []
 if (existsSync(HEADSHOT_JPG)) identityUrls.push(localDataUrl(HEADSHOT_JPG))
+identityUrls.push(`${BASE}/api/projects/${PID}/assets/${HEADSHOT_PB}/media`)
+if (existsSync(NEUTRAL_FACE_CROP)) identityUrls.push(localDataUrl(NEUTRAL_FACE_CROP))
+else identityUrls.push(`${BASE}/api/projects/${PID}/assets/${NEUTRAL_PB}/media`)
 if (existsSync(LIKENESS_COORDINATOR_PATH)) {
   identityUrls.push(localDataUrl(LIKENESS_COORDINATOR_PATH))
   console.log('Using coordinator likeness:', LIKENESS_COORDINATOR_PATH)
 }
-identityUrls.push(
-  `${BASE}/api/projects/${PID}/assets/${HEADSHOT_PB}/media`,
-  `${BASE}/api/projects/${PID}/assets/${NEUTRAL_PB}/media`
-)
 
 async function generateStill () {
   console.log('Generating 08–18 woods panel start…', MODEL)
@@ -98,7 +118,6 @@ async function generateStill () {
       model: MODEL,
       aspectRatio: '16:9',
       purpose: 'video_start_frame',
-      referenceImageUrl: continuityData,
       referenceImageUrls: identityUrls,
       continuityReferenceImageUrls: [continuityData]
     })
@@ -135,7 +154,10 @@ const metadata = {
   shot_2_9_regen: '08-18',
   regen_mode: 'identity_led',
   source: 'i2v_woods_panel_start_regen',
-  superseded_starts: SUPERSEDE_STARTS,
+  superseded_starts: [...SUPERSEDE],
+  start_version: VERSION,
+  face_lock: FACE_LOCK,
+  continuity_source: CONTINUITY_JPG.includes('ut07') ? 'ut07_last_frame' : 'master_00-08',
   likeness_ref_coordinator: LIKENESS_COORDINATOR,
   claude_headshot_asset: HEADSHOT_PB,
   claude_neutral_trailer_asset: NEUTRAL_PB,
@@ -173,14 +195,15 @@ if (!upload.ok) throw new Error(`upload ${upload.status} ${uploadText.slice(0, 4
 const asset = JSON.parse(uploadText).asset
 console.log('New storyboard start:', asset.id)
 
-const archiveIds = new Set(SUPERSEDE_STARTS)
+const archiveIds = new Set(SUPERSEDE)
 const allStarts = await pb.collection('project_assets').getFullList({
   filter: `project="${PID}" && kind="storyboard"`,
   batch: 200
 })
 for (const a of allStarts) {
   if (a.id === asset.id) continue
-  if (a.metadata?.shot_id !== SHOT) continue
+  const tiedToShot = a.metadata?.shot_id === SHOT || SUPERSEDE.includes(a.id)
+  if (!tiedToShot) continue
   if (a.metadata?.frame_role === 'end') continue
   const meta = {
     ...(a.metadata || {}),
