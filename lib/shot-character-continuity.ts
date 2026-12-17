@@ -1,5 +1,7 @@
 import {
+  castIdentitiesMatch,
   castNameAppearsInText,
+  castNameFromDeclaredPanelToken,
   formatCastNameForPrompt,
   normalizeCharacterNameKey
 } from '~/lib/cast-name-convention'
@@ -16,6 +18,11 @@ import {
 export { normalizeCharacterNameKey } from '~/lib/cast-name-convention'
 import { formatCastLineForProductionPrompt, castMemberToVisualInput } from '~/lib/character-visual-description'
 import { SINGLE_STORYBOARD_FRAME_DIRECTIVE } from '~/lib/storyboard-frame-image'
+import { isMooseDogCharacterName, mooseDogVideoReferenceDescription } from '~/lib/moose-dog-cast-reference'
+import {
+  isScoutRaptorCharacterName,
+  scoutRaptorVideoReferenceDescription
+} from '~/lib/scout-raptor-cast-reference'
 import { applyVideoNoBackgroundMusicPolicy } from '~/lib/video-generation-audio-policy'
 import { resolveFrameGenerationPrompt, resolveShotVideoGenerationPrompt } from '~/lib/unified-shot-prompt'
 import type { ProjectDirector, ProjectTargetLength } from '~/types/creative-project'
@@ -79,8 +86,8 @@ function isCharacterFocusedShot (
  * `Cast in this panel: NAME, NAME.` or `none`.
  * Returns null when that line is absent.
  */
-export function declaredCastNamesInPanel (imagePrompt: string): string[] | null {
-  const m = (imagePrompt || '').match(/Cast in this panel:\s*([^\n]+)/i)
+export function declaredCastNamesInPanel (text: string): string[] | null {
+  const m = (text || '').match(/Cast in this panel:\s*([^\n]+)/i)
   if (!m) return null
   const line = m[1].trim().replace(/\.\s*$/, '')
   if (/^none\b/i.test(line)) return []
@@ -91,50 +98,79 @@ export function declaredCastNamesInPanel (imagePrompt: string): string[] | null 
 }
 
 function castNameMatchesDeclared (castName: string, declared: string): boolean {
-  const a = normalizeCharacterNameKey(castName)
-  const b = normalizeCharacterNameKey(declared)
-  if (!a || !b) return false
-  if (a === b) return true
-  return castNameAppearsInText(castName, declared) || castNameAppearsInText(declared, castName)
+  if (castIdentitiesMatch(castName, declared)) return true
+  const declaredBare = castNameFromDeclaredPanelToken(declared)
+  return (
+    castNameAppearsInText(castName, declaredBare) ||
+    castNameAppearsInText(castName, declared)
+  )
 }
 
 /**
  * Characters named in this panel's beat — not the scene summary and not the project cast.
  * When the still says "Cast in this panel:", that list wins over a loose name search.
  */
-export function findCharactersInShot (
-  shot: Pick<CreativeShot, 'title' | 'description' | 'imagePrompt' | 'videoPrompt' | 'shotType'>,
-  cast: ProjectCharacterRef[]
-): ProjectCharacterRef[] {
-  const declared = declaredCastNamesInPanel(shot.imagePrompt || '')
-  if (declared) {
-    if (!declared.length) return []
-    const hits: ProjectCharacterRef[] = []
-    const seen = new Set<string>()
-    const sorted = [...cast].sort((a, b) => b.name.length - a.name.length)
-    for (const name of declared) {
-      const match = sorted.find((c) => castNameMatchesDeclared(c.name, name))
-      if (!match) continue
-      const key = normalizeCharacterNameKey(match.name)
+function mergeDeclaredCastNameLists (...lists: (string[] | null)[]): string[] {
+  const names: string[] = []
+  const seen = new Set<string>()
+  for (const list of lists) {
+    if (!list) continue
+    for (const raw of list) {
+      const n = raw.trim()
+      if (!n) continue
+      const key = normalizeCharacterNameKey(n)
       if (!key || seen.has(key)) continue
       seen.add(key)
-      hits.push(match)
+      names.push(n)
     }
-    return hits
   }
+  return names
+}
 
-  const raw = shotTextForCastMatch(shot)
-  if (!raw.trim()) return []
+export function findCharactersInShot (
+  shot: Pick<CreativeShot, 'title' | 'description' | 'imagePrompt' | 'videoPrompt' | 'shotType'>,
+  cast: ProjectCharacterRef[],
+  opts?: { extraNames?: string[] }
+): ProjectCharacterRef[] {
+  const fromImage = declaredCastNamesInPanel(shot.imagePrompt || '')
+  const fromVideo = declaredCastNamesInPanel(shot.videoPrompt || '')
+  const hasDeclaredLine =
+    fromImage !== null || fromVideo !== null || (opts?.extraNames?.length ?? 0) > 0
+  const declaredNames = mergeDeclaredCastNameLists(fromImage, fromVideo, opts?.extraNames || null)
+
+  if (hasDeclaredLine && !declaredNames.length) return []
+
   const sorted = [...cast].sort((a, b) => b.name.length - a.name.length)
   const hits: ProjectCharacterRef[] = []
   const seen = new Set<string>()
 
-  for (const c of sorted) {
+  const ingest = (c: ProjectCharacterRef) => {
     const key = normalizeCharacterNameKey(c.name)
-    if (!key || seen.has(key)) continue
-    if (castNameAppearsInText(c.name, raw)) {
-      seen.add(key)
-      hits.push(c)
+    if (!key || seen.has(key)) return
+    seen.add(key)
+    hits.push(c)
+  }
+
+  for (const name of declaredNames) {
+    const match = sorted.find((c) => castNameMatchesDeclared(c.name, name))
+    if (match) ingest(match)
+  }
+
+  const allDeclaredResolved =
+    declaredNames.length > 0 &&
+    declaredNames.every((name) =>
+      sorted.some((c) => castNameMatchesDeclared(c.name, name))
+    )
+
+  // Panel cast lines are authoritative when every declared name resolves — do not widen via title/description grep.
+  if (allDeclaredResolved && !(opts?.extraNames?.length)) return hits
+
+  const raw = shotTextForCastMatch(shot)
+  if (!raw.trim() && !declaredNames.length) return hits
+
+  if (raw.trim()) {
+    for (const c of sorted) {
+      if (castNameAppearsInText(c.name, raw)) ingest(c)
     }
   }
 
@@ -204,8 +240,16 @@ export function collectCharacterPortraitUrls (
 export function buildContinuityPromptBlock (matches: ProjectCharacterRef[]): string {
   if (!matches.length) return ''
   const lines = matches.map((c) => {
-    const line = formatCastLineForProductionPrompt(castMemberToVisualInput(c))
+    let line = formatCastLineForProductionPrompt(castMemberToVisualInput(c))
+    if (isMooseDogCharacterName(c.name)) {
+      line = mooseDogVideoReferenceDescription(line)
+    } else if (isScoutRaptorCharacterName(c.name)) {
+      line = scoutRaptorVideoReferenceDescription(line)
+    }
     const hasHeadshot = Boolean((c.portraitUrl || '').trim() || (c.plateUrls || [])[0])
+    if (isScoutRaptorCharacterName(c.name) && hasHeadshot) {
+      return `- ${line} — MATCH SCOUT FRONT PLATE head scale and snout proportions (master @ ~37:15); partial in brush only.`
+    }
     return hasHeadshot
       ? `- ${line} — MATCH LOOKBOOK HEADSHOT exactly (facial hair, hairline, age, face shape).`
       : `- ${line}`

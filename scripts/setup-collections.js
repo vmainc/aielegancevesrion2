@@ -445,7 +445,8 @@ async function createCollections(adminEmail, adminPassword) {
             { name: 'camera_move', type: 'text', required: false, options: { max: 300 } },
             { name: 'duration_seconds', type: 'number', required: false, options: { min: 0 } },
             { name: 'image_prompt', type: 'text', required: false, options: { max: 20000 } },
-            { name: 'video_prompt', type: 'text', required: false, options: { max: 20000 } }
+            { name: 'video_prompt', type: 'text', required: false, options: { max: 20000 } },
+            { name: 'negative_prompt', type: 'text', required: false, options: { max: 10000 } }
           ]
         });
         console.log('✅ "creative_shots" created\n');

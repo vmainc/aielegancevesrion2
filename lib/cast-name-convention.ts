@@ -9,6 +9,35 @@ export function normalizeCharacterNameKey (name: string): string {
   return name.trim().toLowerCase().replace(/\s+/g, ' ')
 }
 
+/** Strip parentheticals from panel cast tokens, e.g. `MOOSE (bloodhound)` → `moose`. */
+export function castNameFromDeclaredPanelToken (declared: string): string {
+  return declared.replace(/\(.*?\)/g, '').trim()
+}
+
+/**
+ * Panel / shot copy may still say MOONBEAM in old boards — matches MOOSE cast row only.
+ * Never send “Moonbeam” in prompts or reference labels; MOOSE is the bloodhound dog.
+ */
+const CAST_IDENTITY_SYNONYMS: Record<string, string> = {
+  moose: 'moose',
+  moonbeam: 'moose'
+}
+
+/** Canonical identity key for matching cast rows to `Cast in this panel:` tokens. */
+export function canonicalCastIdentityKey (name: string): string {
+  const key = normalizeCharacterNameKey(castNameFromDeclaredPanelToken(name))
+  if (!key) return key
+  return CAST_IDENTITY_SYNONYMS[key] || key
+}
+
+export function castIdentitiesMatch (characterName: string, declaredInPanel: string): boolean {
+  const a = canonicalCastIdentityKey(characterName)
+  const b = canonicalCastIdentityKey(declaredInPanel)
+  if (!a || !b) return false
+  if (a === b) return true
+  return castNameAppearsInText(characterName, castNameFromDeclaredPanelToken(declaredInPanel))
+}
+
 /** How a cast member's name must appear in image/video prompts. */
 export function formatCastNameForPrompt (name: string): string {
   return name.trim().replace(/\s+/g, ' ').toUpperCase()

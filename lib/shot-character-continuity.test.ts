@@ -58,6 +58,24 @@ describe('findCharactersInShot', () => {
     expect(hits).toEqual([])
   })
 
+  it('does not pull voice entities when video panel cast is only CLAUDE', () => {
+    const alienCast = [
+      ref('claude', 'CLAUDE'),
+      ref('voice', "CLAUDE'S VOICE")
+    ]
+    const hits = findCharactersInShot(
+      {
+        title: '2_9 — Regen #1 Claude drift (00:04–00:08)',
+        description: 'Replace 00:04:00–00:08:000 (first frontal Claude drift).',
+        imagePrompt: '',
+        videoPrompt: 'Exactly 4 seconds. Cast in this panel: CLAUDE.\nMotion…',
+        shotType: 'medium'
+      },
+      alienCast
+    )
+    expect(hits.map((c) => c.name)).toEqual(['CLAUDE'])
+  })
+
   it('does not treat a scene-wide cast list in the image bible as this shot', () => {
     const hits = findCharactersInShot(
       {
