@@ -30,6 +30,10 @@ const SHOT_ID_PIN = (process.env.SHOT_29_R2_SHOT || 'qp50drhycmoqt01').trim()
 const MASTER_FILE = 'Shot_2_9_d457.mp4'
 const MASTER_ASSET = 'rwfc0q2eyxqgqi6'
 const REGEN_01_APPROVED = 'ut07d8l419dj41v'
+/** Coordinator likeness ref (trailer doorway — not woods start). */
+const LIKENESS_REF_COORDINATOR = 'assets/039f6997-d936-4fb0-a1c3-ef1f6568c026.jpg'
+
+const LIKENESS_POSITIVE = `Lean narrow jaw, hollow cheeks — wiry scraggly thin grey-dark tangled beard matching messy hair (NOT thick bushy white pillow beard, NOT puffy round KK full-moon face). Likeness from HEADSHOT MAIN + neutral trailer doorway ref (${LIKENESS_REF_COORDINATOR}) — wardrobe/scene from woods plate only.`
 
 const PROJECT_STORE =
   process.env.AIFS_PROJECT_STORE ||
@@ -52,14 +56,14 @@ function resolveContinuityStartJpg () {
 }
 
 const IMAGE_PROMPT = `Cast in this panel: CLAUDE.
-Night woods — medium-wide framing (camera backed up): end of facing-camera beat after regen #1 on editor master (timeline OUT 00:08:000). Claude smaller in frame — show moonlit path, trees, flashlight spill; not a tight face close-up. Canonical elderly Claude, olive-tan button work shirt, flashlight — match approved start a45ryucqpj1807l and video ut07. Lips readable for off-screen dog call. No moose, dog, or other performers in frame.`
+Night woods — medium-wide framing (camera backed up): end of facing-camera beat after regen #1 on editor master (timeline OUT 00:08:000). Claude smaller in frame — show moonlit path, trees, flashlight spill; not a tight face close-up. Canonical elderly Claude, olive-tan button work shirt, flashlight — match approved start a45ryucqpj1807l and video ut07. ${LIKENESS_POSITIVE} Lips readable for off-screen dog call. No moose, dog, or other performers in frame.`
 
 const MOTION_IDENTITY_LED = `Exactly 4 seconds. Cast in this panel: CLAUDE only.
 EXT. NIGHT — EXTERIOR ONLY. Photoreal cinematic ONE locked continuous shot — BACKGROUND LOCK: same night woods, path, and light as the start still (approved regen #1 end — start asset a45ryucqpj1807l; editor OUT 00:08:000 on master d457). Do NOT cut to a mid-scene scrub plate or from-behind bush framing.
 
 FRAMING: medium-wide / full shot — camera farther back than a close-up; Claude occupies roughly upper-third to half of frame height with woods and path visible; flashlight beam on ground readable. If the start plate is tight, ease to this wider composition without changing location or identity.
 
-IDENTITY LOCK from frame 1: same face as the start still and HEADSHOT MAIN + neutral trailer + ut07 — salt-and-pepper beard with brown (NOT KK), sandy olive-tan button shirt (NOT charcoal). No face drift, no actor swap, no younger man.
+IDENTITY LOCK from frame 1: same lean face as start still + HEADSHOT MAIN (${CLAUDE_HEADSHOT_ASSET}) + neutral trailer (${CLAUDE_NEUTRAL_TRAILER_ASSET_DEFAULT}) + ut07. ${LIKENESS_POSITIVE} Sandy olive-tan button shirt (NOT charcoal). No face drift, no actor swap, no younger man.
 
 ACTION (lip performance for NLE, not TTS): Claude calls his off-screen dog — visibly mouthing "Moose… where are you, boy?" with clear lip and jaw movement, tired searching expression; master dialogue audio muxes at 00:11.800–00:14.300. Silent video render — do not generate speech audio. Keep Claude near-facing or three-quarter so lips read on camera; flashlight may sweep slightly. No dog, moose, bloodhound, or raptor on screen — voice targets off-screen dog only.
 
@@ -69,6 +73,16 @@ const NEGATIVE_IDENTITY_LED = [
   'Kris Kristofferson likeness',
   'Kris Kristofferson',
   'KK face',
+  'Kris Kristofferson full moon face',
+  'fat face',
+  'round cheeks',
+  'puffy face',
+  'puffy jowls',
+  'wide round jaw',
+  'full moon face',
+  'bushy white beard',
+  'thick pillow beard',
+  'thick bushy beard',
   'pure white wizard beard',
   'solid white bush beard',
   'charcoal shirt',
@@ -254,6 +268,9 @@ async function pinStart ({ sceneId, shotId, panelIndex, sortOrder, startAssetId 
     extracted_tc: '00:08:000',
     claude_headshot_asset: CLAUDE_HEADSHOT_ASSET,
     claude_neutral_trailer_asset: CLAUDE_NEUTRAL_TRAILER_ASSET_DEFAULT,
+    claude_headshot_priority: 1,
+    likeness_ref_coordinator: LIKENESS_REF_COORDINATOR,
+    likeness_ref_role: 'neutral_trailer_doorway_not_location',
     video_model: MODEL,
     video_aspect_ratio: ASPECT_RATIO,
     video_resolution: RESOLUTION,
@@ -363,6 +380,7 @@ if (process.env.AIFS_CONFIRM_VIDEO_QUEUE) {
       `${BASE}/api/projects/${PID}/assets/${REGEN_01_APPROVED}/media`,
       `${BASE}/api/projects/${PID}/assets/${startAssetId}/media`
     ],
+    // HEADSHOT + neutral trailer first; then ut07; start plate last (scene continuity).
     frameImageUrl: `${BASE}/api/projects/${PID}/assets/${startAssetId}/media`
   }
   const jobRes = await fetch(`${BASE}/api/generate/video`, {

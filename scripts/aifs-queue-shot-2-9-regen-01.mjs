@@ -31,6 +31,8 @@ const SHOT_TITLE = '2_9 — Regen #1 Claude drift (00:04–00:08)'
 const REGEN_MODE = (process.env.SHOT_29_REGEN_MODE || 'identity_led').toLowerCase()
 const SCENE_ID_APPROVED = 'uixmx3kb5vqouc0'
 const SHOT_ID_APPROVED = 'bqvsgnb1a6tqdsj'
+const LIKENESS_REF_COORDINATOR = 'assets/039f6997-d936-4fb0-a1c3-ef1f6568c026.jpg'
+const LIKENESS_POSITIVE = `Lean narrow jaw, hollow cheeks — wiry scraggly thin grey-dark tangled beard matching messy hair (NOT thick bushy white pillow beard, NOT puffy round KK full-moon face). Likeness from HEADSHOT MAIN (${CLAUDE_HEADSHOT_ASSET}) + neutral trailer (${CLAUDE_NEUTRAL_TRAILER_ASSET_DEFAULT}) doorway ref (${LIKENESS_REF_COORDINATOR}) — woods wardrobe/plate only for scene.`
 /** Override for face_lock queue only: SHOT_29_START_ASSET */
 const START_ASSET_APPROVED = process.env.SHOT_29_START_ASSET || 'bpu7ydo0v7t11nz'
 const FACE_LOCK_VERSION = Number(process.env.SHOT_29_FACE_LOCK_VERSION || '3') || 3
@@ -69,6 +71,12 @@ const IDENTITY_JPG =
 const FACING_EXTRACT_JPG =
   process.env.SHOT_29_EXTRACTED ||
   `${PROJECT_STORE}/media/shot-2-9-regen-01/extracted_base_00-05-000.jpg`
+/** Panel thumbnail / storyboard start — canonical face on master BG (prod UX before soft-only plate). */
+const PANEL_PREVIEW_V4_JPG =
+  process.env.SHOT_29_PANEL_PREVIEW ||
+  `${PROJECT_STORE}/media/shot-2-9-regen-01/start_frame_claude_face_lock_v4.jpg`
+const PIN_START_ASSET = (process.env.SHOT_29_PIN_START_ASSET || 'tcmn6k5298j02fn').trim()
+const PANEL_START_MODE = (process.env.SHOT_29_PANEL_START || 'v4_pin').toLowerCase()
 const NEUTRAL_TRAILER_JPG =
   process.env.CLAUDE_NEUTRAL_TRAILER_REF ||
   `${PROJECT_STORE}/media/claude-neutral-trailer-reference.jpg`
@@ -91,10 +99,10 @@ EXT. NIGHT — EXTERIOR ONLY. Photoreal cinematic ONE locked continuous shot mat
 const MOTION_IDENTITY_LED = `Exactly 4 seconds. Cast in this panel: CLAUDE.
 EXT. NIGHT — EXTERIOR ONLY. Photoreal cinematic ONE locked continuous shot — BACKGROUND LOCK: same night woods, path, brush, moonlit lifted blacks, flashlight spill, camera height/lens/framing as the master plate / soft start frame (Shot_2_9_d457 @ ~00:05 facing). Do NOT invent a new location, sky, or set; preserve all background pixels and lighting direction — regenerate CLAUDE the performer only (full body: walk, turn, facing-camera beat).
 
-Roughly three seconds of usable facing-us performance inside this 4s clip: natural steps, flashlight in hand, subtle turn or settle toward lens. Canonical Claude from bible HEADSHOT MAIN + neutral trailer face/hair — weathered elderly American, neutral calm expression, messy dark-brown/grey hair, salt-and-pepper beard with visible brown (NOT solid white wizard bush, NOT Kris Kristofferson KK look), olive-grey/tan button work shirt (sandy tan — NOT charcoal, NOT trailer dark denim). Character img2vid / replace-in-plate — NOT a frozen face composite on a from-behind anchor. NOT country-icon square jaw, NOT a different actor. Master splice IN 00:04:00 OUT 00:08:00 on Shot_2_9_d457 — silent picture; keep master audio in the NLE. 24fps. 1080p 16:9. No subtitles.`
+Roughly three seconds of usable facing-us performance inside this 4s clip: natural steps, flashlight in hand, subtle turn or settle toward lens. Canonical Claude from bible HEADSHOT MAIN + neutral trailer face/hair — ${LIKENESS_POSITIVE} Weathered elderly American, neutral calm expression, messy dark-brown/grey hair, olive-grey/tan button work shirt (sandy tan — NOT charcoal, NOT trailer dark denim). Character img2vid / replace-in-plate — NOT a frozen face composite on a from-behind anchor. NOT country-icon square jaw, NOT a different actor. Master splice IN 00:04:00 OUT 00:08:00 on Shot_2_9_d457 — silent picture; keep master audio in the NLE. 24fps. 1080p 16:9. No subtitles.`
 
 const NEGATIVE =
-  'Kris Kristofferson likeness, Kris Kristofferson, KK face, pure white wizard beard, solid white bush beard, charcoal shirt, dark charcoal work shirt, black denim jacket, cap, hat, face drift, different actor, younger man, clean shaven, daylight, interior, comedy, jump cut, fast camera move, shaky cam, subtitles, captions'
+  'Kris Kristofferson likeness, Kris Kristofferson, KK face, Kris Kristofferson full moon face, fat face, round cheeks, puffy face, puffy jowls, wide round jaw, bushy white beard, thick pillow beard, thick bushy beard, pure white wizard beard, solid white bush beard, charcoal shirt, dark charcoal work shirt, black denim jacket, cap, hat, face drift, different actor, younger man, clean shaven, daylight, interior, comedy, jump cut, fast camera move, shaky cam, subtitles, captions'
 
 const NEGATIVE_IDENTITY_LED = [
   NEGATIVE,
@@ -283,6 +291,19 @@ async function patchShotPrompts ({ sceneId, shotId, videoPrompt, negativePrompt 
   })
 }
 
+/** Prod pre-deploy: beat title/description must not grep "Claude" onto CLAUDE'S VOICE cast row. */
+async function patchShotBeatForPanelCast (sceneId, shotId) {
+  await fetch(`${BASE}/api/projects/${PID}/scenes/${sceneId}/shots/${shotId}`, {
+    method: 'PATCH',
+    headers: { Authorization: bearer, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      title: '2_9 — Regen #1 facing beat (00:04–00:08)',
+      description:
+        'Replace 00:04:00–00:08:000 on Shot_2_9_d457 (first frontal performer drift on master). Seedance 2.5 · 4s · silent gen.'
+    })
+  })
+}
+
 async function queueIdentityLed () {
   assertMayQueueAifsVideo()
 
@@ -372,6 +393,7 @@ async function stageIdentityLed () {
   const SCENE = process.env.SHOT_29_SCENE || SCENE_ID_APPROVED
   const SHOT = process.env.SHOT_29_SHOT || SHOT_ID_APPROVED
   await ensureCanonicalClaudePlates()
+  await patchShotBeatForPanelCast(SCENE, SHOT)
   const shotRow = await pb.collection('creative_shots').getOne(SHOT)
   const shots = await pb.collection('creative_shots').getFullList({
     filter: `scene="${SCENE}"`,
@@ -389,18 +411,24 @@ async function stageIdentityLed () {
 
   let startAsset = null
   const softPath = existsSync(FACING_EXTRACT_JPG) ? FACING_EXTRACT_JPG : null
-  if (softPath) {
-    const startMeta = {
+  const pinV4 = PANEL_START_MODE === 'v4_pin' || PANEL_START_MODE === 'pin'
+  const uploadV4File =
+    PANEL_START_MODE === 'v4_preview' ||
+    (PANEL_START_MODE === 'v4_pin' && !PIN_START_ASSET)
+  const usePanelV4File =
+    uploadV4File &&
+    PANEL_START_MODE !== 'soft' &&
+    PANEL_START_MODE !== 'extract' &&
+    existsSync(PANEL_PREVIEW_V4_JPG)
+
+  const buildStartMeta = (isV4Panel) => ({
       scene_id: SCENE,
       shot_id: SHOT,
       panel_index: panelIndex >= 0 ? panelIndex : 0,
       sort_order: sortOrder,
       frame_role: 'start',
-      source: 'master_extract_soft',
       character_ids: [CLAUDE_ID],
       character_names: ['CLAUDE'],
-      regen_note:
-        'Shot 2_9 regen #1 — master-plate soft start @ 00:05 (BG/camera lock); regenerate Claude performer only via cast refs',
       shot_2_9_regen: 1,
       regen_mode: 'identity_led',
       master_in_tc: '00:04:00',
@@ -411,30 +439,76 @@ async function stageIdentityLed () {
       claude_neutral_trailer_asset: neutralTrailerAssetId(),
       pending_approval: true,
       canonical_2_9_regen_01: true,
-      face_lock_deprecated: true
-    }
-    startAsset = await uploadAsset({
-      filePath: softPath,
-      kind: 'storyboard',
-      title: '2_9 R1 — soft start (master @ 00:05 facing)',
-      notes:
-        'Seedance soft start — locks existing shot BG/camera/light; Claude full-body identity from HEADSHOT MAIN + neutral trailer in video gen.',
-      metadata: startMeta
+      bg_lock_soft_extract_available: Boolean(softPath),
+      ...(isV4Panel
+        ? {
+            source: 'master_face_lock_v4_panel',
+            regen_note:
+              'Shot 2_9 regen #1 — canonical v4 face on master BG @ 00:05 (panel + I2V); identity-led full-body at generate',
+            face_lock_version: 4,
+            panel_preview_canonical_face: true,
+            face_lock_deprecated: false
+          }
+        : {
+            source: 'master_extract_soft',
+            regen_note:
+              'Shot 2_9 regen #1 — master-plate soft start @ 00:05 (BG/camera lock); regenerate Claude performer only via cast refs',
+            face_lock_deprecated: true
+          })
     })
-    console.log('Storyboard soft start:', startAsset.id)
 
+  async function archiveOtherShotStarts (keepId) {
     const oldStarts = await pb.collection('project_assets').getFullList({
       filter: `project="${PID}" && kind="storyboard"`
     })
     for (const a of oldStarts) {
-      if (a.id === startAsset.id) continue
+      if (a.id === keepId) continue
       if (a.metadata?.shot_id !== SHOT) continue
       if (a.metadata?.frame_role === 'end') continue
-      const meta = { ...(a.metadata || {}), superseded_by: startAsset.id, archived_2_9_r1: true }
+      const meta = {
+        ...(a.metadata || {}),
+        superseded_by: keepId,
+        archived_2_9_r1: true,
+        superseded_reason: 'identity-led regen — canonical v4 panel start'
+      }
       delete meta.shot_id
-      meta.superseded_reason = 'identity-led regen — face-lock composite deprioritized'
       await pb.collection('project_assets').update(a.id, { metadata: meta })
     }
+  }
+
+  if (pinV4 && PIN_START_ASSET) {
+    const row = await pb.collection('project_assets').getOne(PIN_START_ASSET)
+    const startMeta = {
+      ...(row.metadata || {}),
+      ...buildStartMeta(true)
+    }
+    delete startMeta.superseded_by
+    await pb.collection('project_assets').update(PIN_START_ASSET, { metadata: startMeta })
+    startAsset = { id: PIN_START_ASSET }
+    console.log('Pinned storyboard start:', PIN_START_ASSET, '(v4 canonical on master BG)')
+    await archiveOtherShotStarts(PIN_START_ASSET)
+  }
+
+  const panelPath = usePanelV4File ? PANEL_PREVIEW_V4_JPG : !pinV4 ? softPath : null
+  if (panelPath && !startAsset) {
+    const isV4Panel = usePanelV4File && panelPath === PANEL_PREVIEW_V4_JPG
+    const startMeta = {
+      ...buildStartMeta(isV4Panel),
+      source: isV4Panel ? 'master_face_inpaint_v4_panel' : 'master_extract_soft'
+    }
+    startAsset = await uploadAsset({
+      filePath: panelPath,
+      kind: 'storyboard',
+      title: isV4Panel
+        ? '2_9 R1 — panel start (canonical Claude v4 · master BG)'
+        : '2_9 R1 — soft start (master @ 00:05 facing)',
+      notes: isV4Panel
+        ? 'Storyboard/panel thumbnail — inpainted canonical Claude on same woods/light as master @ 00:05. At generate: attach HEADSHOT MAIN + neutral trailer; motion prompt stays identity-led full body.'
+        : 'Seedance soft start — locks existing shot BG/camera/light; Claude full-body identity from HEADSHOT MAIN + neutral trailer in video gen.',
+      metadata: startMeta
+    })
+    console.log('Storyboard start:', startAsset.id, isV4Panel ? '(v4 panel preview)' : '(soft extract)')
+    await archiveOtherShotStarts(startAsset.id)
   }
 
   const neutralId = neutralTrailerAssetId()
