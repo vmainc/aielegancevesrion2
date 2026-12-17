@@ -29,10 +29,18 @@ const CONTINUITY =
   process.env.SHOT_29_0818_CONTINUITY ||
   `${STORE}/media/shot-2-9-regen-02/continuity_master_00-08-000.jpg`
 const HEADSHOT_LOCAL = `${STORE}/media/claude-headshot-main-face-closeup.jpg`
-const OUT = `${STORE}/media/shot-2-9-regen-08-18/panel-start-woods-walk-v4-face-lock.jpg`
+const NO_GUN = /^(1|true|yes)$/i.test(String(process.env.SHOT_29_0818_NO_GUN || ''))
+const VERSION = NO_GUN ? 'v5-no-gun' : 'v4-face-lock'
+const OUT =
+  process.env.SHOT_29_0818_START_OUT ||
+  `${STORE}/media/shot-2-9-regen-08-18/panel-start-woods-walk-${VERSION}.jpg`
 
 const PASS1 = `Cast in this panel: CLAUDE only.
-EXT. NIGHT WOODS — photoreal STILL. Match attached continuity frame EXACTLY: 10–15 ft camera, full-body mid-stride walk on moonlit path, olive-tan sandy button work shirt, jeans, boots, flashlight spill, brush geometry — do NOT change pose, legs, props, or background.
+EXT. NIGHT WOODS — photoreal STILL. Match attached continuity frame: 10–15 ft camera, full-body mid-stride walk on moonlit path, olive-tan sandy button work shirt, jeans, boots, flashlight spill, brush geometry — keep path, lighting, and walk pose.${
+  NO_GUN
+    ? ' PROPS: flashlight in one hand only; walking stick in other hand OR hand at side — NO shotgun, NO rifle, NO long gun.'
+    : ' Do NOT change pose, legs, props, or background.'
+}
 
 INPAINT ONLY head skin, hair, beard inside existing head silhouette. HEAD SCALE: small vs frame — full-body master, head ~8–12% of frame height (NOT close-up portrait paste).
 
@@ -109,7 +117,8 @@ const metadata = {
   character_ids: [CLAUDE_ID],
   shot_2_9_regen: '08-18',
   source: 'v4_face_lock_full_body_00_08',
-  start_version: 'v4-face-lock',
+  start_version: VERSION,
+  no_gun: NO_GUN,
   face_lock_version: 4,
   claude_headshot_asset: HEADSHOT_PB,
   video_resolution: '1080p',
