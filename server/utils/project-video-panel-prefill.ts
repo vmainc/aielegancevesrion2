@@ -15,6 +15,7 @@ import {
 } from '~/lib/video-negative-prompt'
 import { mapStoryboardFrameAssetsToShots } from '~/lib/storyboard-panel-assets'
 import { videoPanelPrefillDurationSeconds } from '~/lib/video-panel-prefill-duration'
+import { parseVideoGenerationResolution } from '~/lib/video-generation-prefs'
 import { projectAssetMediaPath } from '~/lib/project-asset-playback-url'
 import { resolveSetLock } from '~/lib/set-lock'
 import { pbRecordToBibleEntity } from '~/server/utils/bible-entity-map'
@@ -312,6 +313,11 @@ export async function buildVideoPanelPrefill (input: {
     startAsset.metadata && typeof startAsset.metadata === 'object'
       ? (startAsset.metadata as Record<string, unknown>)
       : {}
+  const stagedResolutionRaw =
+    typeof startMeta.video_resolution === 'string' ? startMeta.video_resolution.trim() : ''
+  const stagedResolution = stagedResolutionRaw
+    ? parseVideoGenerationResolution(stagedResolutionRaw)
+    : undefined
   const neutralTrailerAssetId =
     typeof startMeta.claude_neutral_trailer_asset === 'string'
       ? startMeta.claude_neutral_trailer_asset.trim()
@@ -353,6 +359,7 @@ export async function buildVideoPanelPrefill (input: {
     startFrameUrl: projectAssetMediaPath(projectId, startAsset.id),
     endFrameUrl: endAsset?.id ? projectAssetMediaPath(projectId, endAsset.id) : undefined,
     aspectRatio: projectAspectForVideo(project.aspectRatio),
+    resolution: stagedResolution,
     durationSeconds: videoPanelPrefillDurationSeconds(Number(shot.durationSeconds) || 5),
     projectId,
     saveToProject: true,
