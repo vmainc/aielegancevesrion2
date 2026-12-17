@@ -30,7 +30,8 @@ const SHOT_ID_PIN = (process.env.SHOT_29_R2_SHOT || 'qp50drhycmoqt01').trim()
 const MASTER_FILE = 'Shot_2_9_d457.mp4'
 const MASTER_ASSET = 'rwfc0q2eyxqgqi6'
 const REGEN_01_APPROVED = 'ut07d8l419dj41v'
-const PANEL_START_PIN_DEFAULT = '3ix47dabquj2vgq'
+const PANEL_START_PIN_DEFAULT =
+  process.env.SHOT_29_R2_PANEL_START_DEFAULT || 'gc1sr8jni24t8ka'
 /** Coordinator likeness ref (trailer doorway — not woods start). */
 const LIKENESS_REF_COORDINATOR = 'assets/039f6997-d936-4fb0-a1c3-ef1f6568c026.jpg'
 
@@ -57,18 +58,20 @@ function resolveContinuityStartJpg () {
 }
 
 const IMAGE_PROMPT = `Cast in this panel: CLAUDE.
-Night woods — medium-wide framing (camera backed up): end of facing-camera beat after regen #1 on editor master (timeline OUT 00:08:000). Claude smaller in frame — show moonlit path, trees, flashlight spill; not a tight face close-up. Canonical elderly Claude, olive-tan button work shirt, flashlight — match panel start still (${PANEL_START_PIN_DEFAULT}) and video ut07. ${LIKENESS_POSITIVE} Lips readable for off-screen dog call. No moose, dog, or other performers in frame.`
+Night woods — camera 10–15 feet back on path. Claude MID-STRIDE walking forward on moonlit trail, FULL BODY in frame (head to boots), olive-tan button shirt, flashlight in hand, walking stick if in continuity. ${LIKENESS_POSITIVE} Face visible for lip read while walking. Woods/path/trees visible. No moose, dog in frame.`
 
 const MOTION_IDENTITY_LED = `Exactly 4 seconds. Cast in this panel: CLAUDE only.
-EXT. NIGHT — EXTERIOR ONLY. Photoreal cinematic ONE locked continuous shot — BACKGROUND LOCK: same night woods, path, and light as the start still (approved regen #1 end — panel start asset ${process.env.SHOT_29_R2_START_ASSET?.trim() || PANEL_START_PIN_DEFAULT}; editor OUT 00:08:000 on master d457). Do NOT cut to a mid-scene scrub plate or from-behind bush framing.
+EXT. NIGHT — EXTERIOR ONLY. Photoreal cinematic ONE continuous shot — BACKGROUND LOCK: same night woods, path, moonlight, and flashlight spill as panel start (${process.env.SHOT_29_R2_START_ASSET?.trim() || PANEL_START_PIN_DEFAULT}); editor OUT 00:08:000 on master d457. No location change.
 
-FRAMING: medium-wide / full shot — camera farther back than a close-up; Claude occupies roughly upper-third to half of frame height with woods and path visible; flashlight beam on ground readable. If the start plate is tight, ease to this wider composition without changing location or identity.
+CAMERA: master 10–15 feet from Claude on the path — long/medium-wide, FULL BODY head-to-toe visible entire clip; static camera or very slow backward drift only (no push-in, no close-up, no hips-up crop).
 
-IDENTITY LOCK from frame 1: same lean face as start still + HEADSHOT MAIN (${CLAUDE_HEADSHOT_ASSET}) + neutral trailer (${CLAUDE_NEUTRAL_TRAILER_ASSET_DEFAULT}) + ut07. ${LIKENESS_POSITIVE} Sandy olive-tan button shirt (NOT charcoal). No face drift, no actor swap, no younger man.
+MOTION (mandatory): Claude WALKS FORWARD continuously along the path all 4 seconds — clear leg steps, body translating through frame, not a static pose or idle head turn only. He may glance off-screen but keeps walking. Flashlight + walking stick grammar as start frame.
 
-ACTION (lip performance for NLE, not TTS): Claude calls his off-screen dog — visibly mouthing "Moose… where are you, boy?" with clear lip and jaw movement, tired searching expression; master dialogue audio muxes at 00:11.800–00:14.300. Silent video render — do not generate speech audio. Keep Claude near-facing or three-quarter so lips read on camera; flashlight may sweep slightly. No dog, moose, bloodhound, or raptor on screen — voice targets off-screen dog only.
+IDENTITY LOCK: ${LIKENESS_POSITIVE} HEADSHOT MAIN (${CLAUDE_HEADSHOT_ASSET}) + neutral trailer (${CLAUDE_NEUTRAL_TRAILER_ASSET_DEFAULT}). Sandy olive-tan shirt (NOT charcoal). No face drift.
 
-Master splice IN 00:11:000 OUT 00:15:000 on master d457 — silent picture. 24fps. 1080p 16:9 (1922×1080 master). No subtitles.`
+PERFORMANCE (lip sync picture for NLE, silent gen): While walking, mouth OPEN and moving — clearly mouthing "Moose… where are you, boy?" (jaw/lips active entire call beat); tired searching expression; optional free hand cupped near mouth for call while still holding flashlight/stick plausible. Master dialogue mux 00:11.800–00:14.300 — do NOT generate audio. No dog, moose, raptor on screen.
+
+Master splice IN 00:11:000 OUT 00:15:000 — silent. 24fps. 1080p 16:9. No subtitles.`
 
 const NEGATIVE_IDENTITY_LED = [
   'Kris Kristofferson likeness',
@@ -114,6 +117,18 @@ const NEGATIVE_IDENTITY_LED = [
   'dolly',
   'pan',
   'relighting the set',
+  'static pose',
+  'standing still',
+  'frozen in place',
+  'no leg movement',
+  'idle body',
+  'portrait shot',
+  'hips-up framing',
+  'waist-up only',
+  'push in zoom',
+  'fast dolly in',
+  'head turn only',
+  'looking away without walking',
   'extra characters',
   'moose',
   'dog',
@@ -222,8 +237,8 @@ async function patchShot ({ sceneId, shotId }) {
       title: '2_9 R2 off-screen call 00:11-00:15',
       description:
         'NLE splice regen on d457 master. Start a45. CLAUDE only. Medium-wide framing + lip performance (NLE audio 11.8–14.3). Seedance 2.5 @ 1080p 16:9 silent.',
-      shotType: 'medium-wide',
-      cameraMove: 'static',
+      shotType: 'long',
+      cameraMove: 'static master 10-15ft',
       imagePrompt: IMAGE_PROMPT,
       videoPrompt: MOTION_IDENTITY_LED,
       negativePrompt: NEGATIVE_IDENTITY_LED,

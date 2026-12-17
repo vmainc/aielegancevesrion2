@@ -13,7 +13,6 @@ const ENV_PATH = '/Users/doughigson/dev/aielegance-main/.env'
 const PID = 'if27sesu9gvxjrl'
 const SCENE = 'uixmx3kb5vqouc0'
 const SHOT = 'qp50drhycmoqt01'
-const PREV_START = 'a45ryucqpj1807l'
 const CLAUDE_ID = 'jqzzmzmdjpfrp57'
 const HEADSHOT_PB = 'j1g87nql478qna0'
 const NEUTRAL_PB = '2tizafugi499qq2'
@@ -24,19 +23,30 @@ const PROJECT_STORE =
   process.env.AIFS_PROJECT_STORE ||
   '/Users/doughigson/Library/Application Support/Cursor/AgentStores/cursor_agent_stores/bc-b85d7ee9-3178-45aa-aa4c-72fd0c20d476/files'
 
+const WALKING_MODE = /^(1|true|yes|walking)$/i.test(String(process.env.SHOT_29_R2_WALKING_START || ''))
 const CONTINUITY_JPG =
   process.env.SHOT_29_R2_CONTINUITY ||
-  `${PROJECT_STORE}/media/shot-2-9-regen-02/regen-01-last-claude-start-frame.jpg`
+  (WALKING_MODE
+    ? `${PROJECT_STORE}/media/shot-2-9-regen-02/r2-panel-start-lean-mediumwide.jpg`
+    : `${PROJECT_STORE}/media/shot-2-9-regen-02/regen-01-last-claude-start-frame.jpg`)
 const NEUTRAL_JPG =
   process.env.CLAUDE_NEUTRAL_TRAILER_REF ||
   `${PROJECT_STORE}/media/claude-neutral-trailer-reference.jpg`
 const OUT_JPG =
   process.env.SHOT_29_R2_START_OUT ||
-  `${PROJECT_STORE}/media/shot-2-9-regen-02/r2-panel-start-lean-mediumwide.jpg`
+  (WALKING_MODE
+    ? `${PROJECT_STORE}/media/shot-2-9-regen-02/r2-panel-start-walking-fullbody.jpg`
+    : `${PROJECT_STORE}/media/shot-2-9-regen-02/r2-panel-start-lean-mediumwide.jpg`)
 
 const LIKENESS_REF = 'assets/039f6997-d936-4fb0-a1c3-ef1f6568c026.jpg'
+const PREV_START = process.env.SHOT_29_R2_SUPERSEDE || '3ix47dabquj2vgq'
 
-const PROMPT = `Cast in this panel: CLAUDE only.
+const PROMPT = WALKING_MODE
+  ? `Cast in this panel: CLAUDE only.
+EXT. NIGHT woods path — photoreal STILL. Camera 10–15 feet back. Claude MID-STRIDE walking TOWARD camera on moonlit trail — FULL BODY head-to-toe visible, one foot forward mid-step, natural walking pose. Olive-tan button shirt, flashlight in one hand, walking stick in other if continuity shows it. Same woods/path/light as attached continuity frame.
+
+Lean narrow jaw, wiry scraggly grey-dark beard (neutral trailer identity ref only). Mouth slightly open as if beginning to call. No moose/dog. 16:9 1080p. No text.`
+  : `Cast in this panel: CLAUDE only.
 EXT. NIGHT — photoreal cinematic STILL. Match the attached woods continuity frame: same moonlit path, trees, flashlight spill, olive-tan button work shirt — same night woods grammar as regen #1 end (timeline OUT 00:08 on master d457).
 
 FRAMING: medium-wide — camera backed up so Claude occupies roughly upper-third to half frame height; woods and path visible; not a tight face close-up.
@@ -138,15 +148,21 @@ const metadata = {
   continuity_from_regen_01_out: '00:08:000',
   pending_approval: true,
   canonical_2_9_regen_02: true,
-  regen_note:
-    'Studio-visible start regen — lean/wiry likeness + medium-wide woods; replaces a45 still pixels',
+  regen_note: WALKING_MODE
+    ? 'Mid-stride full-body walk start for I2V — 10–15ft master'
+    : 'Studio-visible start regen — lean/wiry likeness + medium-wide woods',
   image_model: MODEL
 }
 
 const fd = new FormData()
 fd.append('file', new Blob([outBuf], { type: 'image/jpeg' }), 'r2-panel-start-lean-mediumwide.jpg')
 fd.append('kind', 'storyboard')
-fd.append('title', '2_9 R2 — panel start (lean likeness · medium-wide woods)')
+fd.append(
+  'title',
+  WALKING_MODE
+    ? '2_9 R2 — panel start (walking full-body · 10–15ft)'
+    : '2_9 R2 — panel start (lean likeness · medium-wide woods)'
+)
 fd.append(
   'notes',
   'I2V storyboard start for qp50 — regenerated image for Studio panel; woods continuity from a45 + trailer likeness ref.'
