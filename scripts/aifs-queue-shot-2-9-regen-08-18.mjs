@@ -33,7 +33,7 @@ const MASTER_ASSET = 'rwfc0q2eyxqgqi6'
 const REGEN_01_APPROVED = 'ut07d8l419dj41v'
 /** Default: mid-stride walk plate (10 s arc). Override asset id or JPG path via env. */
 const PANEL_START_PIN_DEFAULT =
-  process.env.SHOT_29_0818_PANEL_START_DEFAULT || 'gc1sr8jni24t8ka'
+  process.env.SHOT_29_0818_PANEL_START_DEFAULT || 'ph9gs9h5dfchd7b'
 const REGEN_02_SHOT_SUPERSEDED = 'qp50drhycmoqt01'
 const LIKENESS_REF_COORDINATOR = 'assets/039f6997-d936-4fb0-a1c3-ef1f6568c026.jpg'
 
