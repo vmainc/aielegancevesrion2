@@ -318,6 +318,8 @@ export async function buildVideoPanelPrefill (input: {
   const stagedResolution = stagedResolutionRaw
     ? parseVideoGenerationResolution(stagedResolutionRaw)
     : undefined
+  const stagedGenerateAudio =
+    startMeta.video_generate_audio === true || startMeta.generate_audio === true
   const neutralTrailerAssetId =
     typeof startMeta.claude_neutral_trailer_asset === 'string'
       ? startMeta.claude_neutral_trailer_asset.trim()
@@ -372,6 +374,8 @@ export async function buildVideoPanelPrefill (input: {
     productionBibleContext: productionBible ?? undefined,
     includeSpokenDialogue:
       dialogueSplit.includeSpokenDialogue || (dialogueTurns?.length ? true : undefined),
+    generateAudio:
+      stagedGenerateAudio || (dialogueTurns?.length ? true : undefined),
     includeAmbientSound: dialogueSplit.includeAmbientSound || undefined,
     ambientSoundPrompt: dialogueSplit.ambientSoundPrompt,
     dialogueTurns,

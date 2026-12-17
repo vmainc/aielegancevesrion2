@@ -27,7 +27,9 @@ const CLAUDE_HEADSHOT_ASSET = 'j1g87nql478qna0'
 const CLAUDE_NEUTRAL_TRAILER_ASSET_DEFAULT = '2tizafugi499qq2'
 const SCENE_ID = 'uixmx3kb5vqouc0'
 const SHOT_TITLE = '2_9 — Regen contiguous walk (00:08–00:18)'
-const SHOT_ID_PIN = (process.env.SHOT_29_0818_SHOT || '').trim()
+const SHOT_ID_PIN = (process.env.SHOT_29_0818_SHOT || 'cumv24sd3ip51bx').trim()
+const GENERATE_AUDIO = !/^(0|false|no)$/i.test(String(process.env.SHOT_29_0818_GENERATE_AUDIO ?? '1'))
+const MOOSE_DIALOGUE_LINE = 'Moose… where are you, boy?'
 const MASTER_FILE = 'Shot_2_9_d457.mp4'
 const MASTER_ASSET = 'rwfc0q2eyxqgqi6'
 const REGEN_01_APPROVED = 'ut07d8l419dj41v'
@@ -58,7 +60,7 @@ function resolveContinuityStartJpg () {
 }
 
 const IMAGE_PROMPT = `Cast in this panel: CLAUDE.
-Night woods — camera 10–15 feet back on path. Claude MID-STRIDE walking forward on moonlit trail, FULL BODY in frame (head to boots), olive-tan button shirt, flashlight in hand, walking stick if in continuity. ${LIKENESS_POSITIVE} Face visible for lip read while walking. Woods/path/trees visible. Matches regen #1 OUT @ master 00:08. No moose, dog in frame.`
+Night woods — camera 10–15 feet back on path. Claude MID-STRIDE walking forward on moonlit trail, FULL BODY in frame (head to boots), olive-tan button shirt. PROPS: flashlight in LEFT hand only; RIGHT hand empty (no gun, no rifle). Optional walking stick — not in right hand. ${LIKENESS_POSITIVE} Face visible for lip read. No moose, dog in frame.`
 
 const MOTION_IDENTITY_LED = `Exactly ${DURATION} seconds. Cast in this panel: CLAUDE only.
 EXT. NIGHT — EXTERIOR ONLY. Photoreal cinematic ONE continuous shot — BACKGROUND LOCK: same night woods, path, moonlight, and flashlight spill as panel start; this clip continues directly from regen #1 approved splice OUT @ master 00:08:000 (${REGEN_01_APPROVED}). No location change through 00:18:000.
@@ -67,14 +69,16 @@ CAMERA: master 10–15 feet from Claude on the path — long/medium-wide, FULL B
 
 TIMELINE (clip second 0 = master 00:08:000):
 ACT 1 — forward walk into call (~3.5s): Claude WALKS FORWARD continuously along the path — clear leg steps, body translating through frame. Searching tired expression; natural breathing; mouth mostly closed until call beat.
-ACT 2 — off-screen moose call (~2.5s): While still walking, mouth OPEN and moving — clearly mouthing "Moose… where are you, boy?" (jaw/lips active entire beat ~clip 3.8–6.3s / master 00:11.800–00:14.300); optional free hand cupped near mouth for call while flashlight/stick remain plausible.
-ACT 3 — walk through (~4s): Continue forward walk, listening, slight off-screen glance; stay on path through clip end (master ~00:18:000). Do not stop or freeze.
+ACT 2 — off-screen moose call (~2.5s): Clip **~3.0–5.5s** (maps master **00:11.800–00:14.300** after splice). While walking, mouth OPEN — clearly speaking "${MOOSE_DIALOGUE_LINE}". **RIGHT hand cups mouth for call — RIGHT HAND EMPTY (no gun, no rifle, no object in right hand).** Flashlight stays in LEFT hand only; do not move flashlight with the cupped-call gesture.
+ACT 3 — walk through (~4.5s): Continue forward walk, listening; stay on path through clip end (master ~00:18:000). Camera may ease from medium-wide toward medium as he approaches — keep full walk continuity.
 
 IDENTITY LOCK: ${LIKENESS_POSITIVE} HEADSHOT MAIN (${CLAUDE_HEADSHOT_ASSET}) + neutral trailer (${CLAUDE_NEUTRAL_TRAILER_ASSET_DEFAULT}). Sandy olive-tan shirt (NOT charcoal). No face drift.
 
-AUDIO: silent generation — lip/performance picture only; NLE locks Claude dialogue from master MP4 (${MASTER_ASSET}) across 00:08–00:18. Do NOT generate audio. No dog, moose, raptor on screen.
+PROPS: **flashlight + walking stick only** — NO shotgun, NO rifle, NO firearm. Hands: left = flashlight; right = free for call gesture (empty palm).
 
-Master splice IN 00:08:000 OUT 00:18:000 — silent. 24fps. 1080p 16:9. No subtitles.`
+AUDIO: ${GENERATE_AUDIO ? `Seedance generated audio ON — include Claude spoken line "${MOOSE_DIALOGUE_LINE}" in delivery. Editor may still mux master voice from ${MASTER_ASSET} for compare.` : 'Silent picture; master audio in NLE.'} Night woods ambience OK; no dog bark on screen.
+
+Master splice IN 00:08:000 OUT 00:18:000. 24fps. 1080p 16:9. No subtitles.`
 
 const NEGATIVE_IDENTITY_LED = [
   'Kris Kristofferson likeness',
@@ -152,7 +156,23 @@ const NEGATIVE_IDENTITY_LED = [
   'tight face crop',
   'face fills frame',
   'macro close-up',
-  'portrait-only framing'
+  'portrait-only framing',
+  'shotgun',
+  'rifle',
+  'long gun',
+  'firearm',
+  'gun in hand',
+  'weapon in hand',
+  'gun fused to hand',
+  'weapon stuck to palm',
+  'weapon fused to fingers',
+  'malformed grip',
+  'gun moves with cupped hand',
+  'weapon rises with cupped hand',
+  'shotgun in right hand',
+  'rifle barrel',
+  'gun during moose call',
+  'holding gun while calling'
 ].join(', ')
 
 const env = {}
@@ -241,7 +261,7 @@ async function patchShot ({ sceneId, shotId }) {
     body: JSON.stringify({
       title: '2_9 regen 00:08-00:18 (10s walk)',
       description:
-        `NLE splice ${MASTER_FILE} 00:08–00:18. CLAUDE only. Walk + mouthing moose line; master audio locked in NLE. Supersedes R2-only panel ${REGEN_02_SHOT_SUPERSEDED}.`,
+        `NLE splice ${MASTER_FILE} 00:08–00:18. CLAUDE only. Walk + moose call ~clip 3–5.5s. Start ru30 (no gun). Seedance audio ON unless disabled. Supersedes R2 ${REGEN_02_SHOT_SUPERSEDED}.`,
       shotType: 'long',
       cameraMove: 'static master 10-15ft',
       imagePrompt: IMAGE_PROMPT,
@@ -299,7 +319,12 @@ async function pinStart ({ sceneId, shotId, panelIndex, sortOrder, startAssetId 
     supersedes_shot_id: REGEN_02_SHOT_SUPERSEDED,
     pending_approval: true,
     canonical_2_9_regen_08_18: true,
-    source: startAssetId === PANEL_START_PIN_DEFAULT ? 'walking_panel_gc1_or_repin' : 'uploaded_0818_start'
+    video_generate_audio: GENERATE_AUDIO,
+    generate_audio: GENERATE_AUDIO,
+    panel_start_asset: PANEL_START_PIN_DEFAULT,
+    start_plate_version: 'v5-no-gun',
+    source:
+      startAssetId === PANEL_START_PIN_DEFAULT ? 'studio_ru30_v5_no_gun' : 'uploaded_0818_start'
   }
   await pb.collection('project_assets').update(startAssetId, { metadata: startMeta })
 }
@@ -367,8 +392,18 @@ if (process.env.AIFS_CONFIRM_VIDEO_QUEUE) {
     prompt: MOTION_IDENTITY_LED,
     negativePrompt: NEGATIVE_IDENTITY_LED,
     durationSeconds: DURATION,
-    generateAudio: false,
-    includeSpokenDialogue: false,
+    generateAudio: GENERATE_AUDIO,
+    includeSpokenDialogue: GENERATE_AUDIO,
+    dialogueTurns: GENERATE_AUDIO
+      ? [
+          {
+            speakerId: CLAUDE_ID,
+            speakerName: 'CLAUDE',
+            line: MOOSE_DIALOGUE_LINE,
+            tone: 'tired, calling off-screen to his dog'
+          }
+        ]
+      : undefined,
     characterReferences: [claudeRef],
     referenceImageUrls: [
       claudeRef.imageUrl,
@@ -405,6 +440,7 @@ const result = {
   aspectRatio: ASPECT_RATIO,
   resolution: RESOLUTION,
   durationSeconds: DURATION,
+  generateAudio: GENERATE_AUDIO,
   maxSeedanceDurationNote: 'OpenRouter bytedance/seedance-2.5 supports 4–30s; 10s selected for master window.',
   videoJobId: null,
   status: 'pending_approval',

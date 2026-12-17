@@ -36,6 +36,8 @@ export interface VideoGenerationPrefill {
   /** Clip resolution (720p / 1080p). */
   resolution?: string
   includeSpokenDialogue?: boolean
+  /** When true, video job requests native model audio (Seedance 2.5). */
+  generateAudio?: boolean
   includeAmbientSound?: boolean
   ambientSoundPrompt?: string
   dialogueTurns?: VideoGenerationDialogueTurnPrefill[]
