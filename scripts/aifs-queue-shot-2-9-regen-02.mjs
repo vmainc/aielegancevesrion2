@@ -17,6 +17,8 @@ const ENV_PATH = '/Users/doughigson/dev/aielegance-main/.env'
 const PID = 'if27sesu9gvxjrl'
 const BASE = 'https://aifilmstud.io'
 const MODEL = 'bytedance/seedance-2.5'
+const ASPECT_RATIO = '16:9'
+const RESOLUTION = '1080p'
 const DURATION = 4
 const CLAUDE_ID = 'jqzzmzmdjpfrp57'
 const CLAUDE_HEADSHOT_ASSET = 'j1g87nql478qna0'
@@ -50,16 +52,18 @@ function resolveContinuityStartJpg () {
 }
 
 const IMAGE_PROMPT = `Cast in this panel: CLAUDE.
-Night woods — end of facing-camera beat after regen #1 on editor master (timeline OUT 00:08:000). Canonical elderly Claude, olive-tan button work shirt, flashlight, moonlit path — match approved start a45ryucqpj1807l and video ut07. Framing must allow readable lip movement for off-screen dog call. No moose, dog, or other performers in frame.`
+Night woods — medium-wide framing (camera backed up): end of facing-camera beat after regen #1 on editor master (timeline OUT 00:08:000). Claude smaller in frame — show moonlit path, trees, flashlight spill; not a tight face close-up. Canonical elderly Claude, olive-tan button work shirt, flashlight — match approved start a45ryucqpj1807l and video ut07. Lips readable for off-screen dog call. No moose, dog, or other performers in frame.`
 
 const MOTION_IDENTITY_LED = `Exactly 4 seconds. Cast in this panel: CLAUDE only.
 EXT. NIGHT — EXTERIOR ONLY. Photoreal cinematic ONE locked continuous shot — BACKGROUND LOCK: same night woods, path, and light as the start still (approved regen #1 end — start asset a45ryucqpj1807l; editor OUT 00:08:000 on master d457). Do NOT cut to a mid-scene scrub plate or from-behind bush framing.
+
+FRAMING: medium-wide / full shot — camera farther back than a close-up; Claude occupies roughly upper-third to half of frame height with woods and path visible; flashlight beam on ground readable. If the start plate is tight, ease to this wider composition without changing location or identity.
 
 IDENTITY LOCK from frame 1: same face as the start still and HEADSHOT MAIN + neutral trailer + ut07 — salt-and-pepper beard with brown (NOT KK), sandy olive-tan button shirt (NOT charcoal). No face drift, no actor swap, no younger man.
 
 ACTION (lip performance for NLE, not TTS): Claude calls his off-screen dog — visibly mouthing "Moose… where are you, boy?" with clear lip and jaw movement, tired searching expression; master dialogue audio muxes at 00:11.800–00:14.300. Silent video render — do not generate speech audio. Keep Claude near-facing or three-quarter so lips read on camera; flashlight may sweep slightly. No dog, moose, bloodhound, or raptor on screen — voice targets off-screen dog only.
 
-Master splice IN 00:11:000 OUT 00:15:000 on master d457 — silent picture. 24fps. 1080p 16:9. No subtitles.`
+Master splice IN 00:11:000 OUT 00:15:000 on master d457 — silent picture. 24fps. 1080p 16:9 (1922×1080 master). No subtitles.`
 
 const NEGATIVE_IDENTITY_LED = [
   'Kris Kristofferson likeness',
@@ -110,7 +114,12 @@ const NEGATIVE_IDENTITY_LED = [
   'talking without moving lips',
   'mute performance',
   'different face mid-clip',
-  'morphing face'
+  'morphing face',
+  'extreme close-up',
+  'tight face crop',
+  'face fills frame',
+  'macro close-up',
+  'portrait-only framing'
 ].join(', ')
 
 const env = {}
@@ -197,7 +206,9 @@ async function patchShot ({ sceneId, shotId }) {
     body: JSON.stringify({
       title: '2_9 R2 off-screen call 00:11-00:15',
       description:
-        'NLE splice regen on d457 master. Start a45. CLAUDE only. Retry: visible lip performance for off-screen dog call (NLE audio 11.8–14.3); silent gen. Seedance 4s.',
+        'NLE splice regen on d457 master. Start a45. CLAUDE only. Medium-wide framing + lip performance (NLE audio 11.8–14.3). Seedance 2.5 @ 1080p 16:9 silent.',
+      shotType: 'medium-wide',
+      cameraMove: 'static',
       imagePrompt: IMAGE_PROMPT,
       videoPrompt: MOTION_IDENTITY_LED,
       negativePrompt: NEGATIVE_IDENTITY_LED,
@@ -243,6 +254,10 @@ async function pinStart ({ sceneId, shotId, panelIndex, sortOrder, startAssetId 
     extracted_tc: '00:08:000',
     claude_headshot_asset: CLAUDE_HEADSHOT_ASSET,
     claude_neutral_trailer_asset: CLAUDE_NEUTRAL_TRAILER_ASSET_DEFAULT,
+    video_model: MODEL,
+    video_aspect_ratio: ASPECT_RATIO,
+    video_resolution: RESOLUTION,
+    framing_note: 'medium_wide_pull_back',
     regen_01_reference_video: REGEN_01_APPROVED,
     pending_approval: true,
     canonical_2_9_regen_02: true,
@@ -331,8 +346,8 @@ if (process.env.AIFS_CONFIRM_VIDEO_QUEUE) {
   }
   const body = {
     model: MODEL,
-    aspectRatio: '16:9',
-    resolution: '1080p',
+    aspectRatio: ASPECT_RATIO,
+    resolution: RESOLUTION,
     projectId: PID,
     sceneId: SCENE_ID,
     shotId: SHOT,
@@ -375,6 +390,8 @@ const result = {
   masterWindow: '00:11:000–00:15:000',
   continuityFromRegen1Out: '00:08:000',
   model: MODEL,
+  aspectRatio: ASPECT_RATIO,
+  resolution: RESOLUTION,
   durationSeconds: DURATION,
   videoJobId: null,
   status: 'pending_approval',
