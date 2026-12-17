@@ -35,7 +35,7 @@ const MASTER_ASSET = 'rwfc0q2eyxqgqi6'
 const REGEN_01_APPROVED = 'ut07d8l419dj41v'
 /** Default: mid-stride walk plate (10 s arc). Override asset id or JPG path via env. */
 const PANEL_START_PIN_DEFAULT =
-  process.env.SHOT_29_0818_PANEL_START_DEFAULT || 'ru30u1bje1nho57'
+  process.env.SHOT_29_0818_PANEL_START_DEFAULT || 'xnq6yupirsah6z6'
 const REGEN_02_SHOT_SUPERSEDED = 'qp50drhycmoqt01'
 const LIKENESS_REF_COORDINATOR = 'assets/039f6997-d936-4fb0-a1c3-ef1f6568c026.jpg'
 
@@ -60,7 +60,7 @@ function resolveContinuityStartJpg () {
 }
 
 const IMAGE_PROMPT = `Cast in this panel: CLAUDE.
-Night woods — camera 10–15 feet back on path. Claude MID-STRIDE walking forward on moonlit trail, FULL BODY in frame (head to boots), olive-tan button shirt. PROPS: flashlight in LEFT hand only; RIGHT hand empty (no gun, no rifle). Optional walking stick — not in right hand. ${LIKENESS_POSITIVE} Face visible for lip read. No moose, dog in frame.`
+Night woods — camera 10–15 feet back on path. Claude MID-STRIDE walking on moonlit trail, FULL BODY, olive-tan button shirt. PROPS (canonical): flashlight in LEFT hand; shotgun in RIGHT hand, barrel pointing down at side (master d457 woods grammar). ${LIKENESS_POSITIVE} No moose, dog on screen.`
 
 const MOTION_IDENTITY_LED = `Exactly ${DURATION} seconds. Cast in this panel: CLAUDE only.
 EXT. NIGHT — EXTERIOR ONLY. Photoreal cinematic ONE continuous shot — BACKGROUND LOCK: same night woods, path, moonlight, and flashlight spill as panel start; this clip continues directly from regen #1 approved splice OUT @ master 00:08:000 (${REGEN_01_APPROVED}). No location change through 00:18:000.
@@ -69,12 +69,12 @@ CAMERA: master 10–15 feet from Claude on the path — long/medium-wide, FULL B
 
 TIMELINE (clip second 0 = master 00:08:000):
 ACT 1 — forward walk into call (~3.5s): Claude WALKS FORWARD continuously along the path — clear leg steps, body translating through frame. Searching tired expression; natural breathing; mouth mostly closed until call beat.
-ACT 2 — off-screen moose call (~2.5s): Clip **~3.0–5.5s** (maps master **00:11.800–00:14.300** after splice). While walking, mouth OPEN — clearly speaking "${MOOSE_DIALOGUE_LINE}". **RIGHT hand cups mouth for call — RIGHT HAND EMPTY (no gun, no rifle, no object in right hand).** Flashlight stays in LEFT hand only; do not move flashlight with the cupped-call gesture.
-ACT 3 — walk through (~4.5s): Continue forward walk, listening; stay on path through clip end (master ~00:18:000). Camera may ease from medium-wide toward medium as he approaches — keep full walk continuity.
+ACT 2 — off-screen moose call (~2.5s): Clip **~3.0–5.5s** (master **00:11.800–00:14.300**). Mouth OPEN — speaking "${MOOSE_DIALOGUE_LINE}". **SHOTGUN CONTINUITY:** before call, shotgun in right hand barrel down; for the call beat **cradle shotgun under right armpit against ribs** (or secure on sling if shown) so **RIGHT HAND IS FREE** to cup mouth — shotgun must **NOT** lift, rotate vertical, or fuse to the cupping hand. Flashlight in LEFT hand; beam may dip slightly during call but stay plausible.
+ACT 3 — walk through (~4.5s): Return shotgun to right-hand side carry (barrel down); continue forward walk. Camera may ease medium-wide → medium as he approaches.
 
 IDENTITY LOCK: ${LIKENESS_POSITIVE} HEADSHOT MAIN (${CLAUDE_HEADSHOT_ASSET}) + neutral trailer (${CLAUDE_NEUTRAL_TRAILER_ASSET_DEFAULT}). Sandy olive-tan shirt (NOT charcoal). No face drift.
 
-PROPS: **flashlight + walking stick only** — NO shotgun, NO rifle, NO firearm. Hands: left = flashlight; right = free for call gesture (empty palm).
+PROPS LOCK: **flashlight (left) + shotgun (right)** — Claude carries his shotgun in the woods (same as master). Never delete the shotgun from the scene; fix only the **call-beat hand mechanics**.
 
 AUDIO: ${GENERATE_AUDIO ? `Seedance generated audio ON — include Claude spoken line "${MOOSE_DIALOGUE_LINE}" in delivery. Editor may still mux master voice from ${MASTER_ASSET} for compare.` : 'Silent picture; master audio in NLE.'} Night woods ambience OK; no dog bark on screen.
 
@@ -157,22 +157,21 @@ const NEGATIVE_IDENTITY_LED = [
   'face fills frame',
   'macro close-up',
   'portrait-only framing',
-  'shotgun',
-  'rifle',
-  'long gun',
-  'firearm',
-  'gun in hand',
-  'weapon in hand',
   'gun fused to hand',
   'weapon stuck to palm',
   'weapon fused to fingers',
+  'shotgun fused to forearm',
+  'gun welded to wrist',
   'malformed grip',
   'gun moves with cupped hand',
   'weapon rises with cupped hand',
-  'shotgun in right hand',
-  'rifle barrel',
-  'gun during moose call',
-  'holding gun while calling'
+  'shotgun vertical at cheek',
+  'barrel pointing at face',
+  'shotgun parented to cupped hand',
+  'rigid gun rotation with arm',
+  'shotgun disappears',
+  'missing shotgun',
+  'no weapon when master has shotgun'
 ].join(', ')
 
 const env = {}
@@ -261,7 +260,7 @@ async function patchShot ({ sceneId, shotId }) {
     body: JSON.stringify({
       title: '2_9 regen 00:08-00:18 (10s walk)',
       description:
-        `NLE splice ${MASTER_FILE} 00:08–00:18. CLAUDE only. Walk + moose call ~clip 3–5.5s. Start ru30 (no gun). Seedance audio ON unless disabled. Supersedes R2 ${REGEN_02_SHOT_SUPERSEDED}.`,
+        `NLE splice ${MASTER_FILE} 00:08–00:18. CLAUDE + shotgun + flashlight. Moose call w/ armpit cradle (no fused gun). Start xnq/00:08 plate. Audio ON. Supersedes R2 ${REGEN_02_SHOT_SUPERSEDED}.`,
       shotType: 'long',
       cameraMove: 'static master 10-15ft',
       imagePrompt: IMAGE_PROMPT,
@@ -322,9 +321,12 @@ async function pinStart ({ sceneId, shotId, panelIndex, sortOrder, startAssetId 
     video_generate_audio: GENERATE_AUDIO,
     generate_audio: GENERATE_AUDIO,
     panel_start_asset: PANEL_START_PIN_DEFAULT,
-    start_plate_version: 'v5-no-gun',
+    start_plate_version: 'v4-shotgun-continuity',
+    continuity_doc: 'docs/shot-2-9-regen-08-18-continuity.md',
     source:
-      startAssetId === PANEL_START_PIN_DEFAULT ? 'studio_ru30_v5_no_gun' : 'uploaded_0818_start'
+      startAssetId === PANEL_START_PIN_DEFAULT
+        ? 'studio_xnq_v4_shotgun_00_08'
+        : 'uploaded_0818_start'
   }
   await pb.collection('project_assets').update(startAssetId, { metadata: startMeta })
 }
