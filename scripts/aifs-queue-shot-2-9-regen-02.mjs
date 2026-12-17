@@ -30,6 +30,7 @@ const SHOT_ID_PIN = (process.env.SHOT_29_R2_SHOT || 'qp50drhycmoqt01').trim()
 const MASTER_FILE = 'Shot_2_9_d457.mp4'
 const MASTER_ASSET = 'rwfc0q2eyxqgqi6'
 const REGEN_01_APPROVED = 'ut07d8l419dj41v'
+const PANEL_START_PIN_DEFAULT = '3ix47dabquj2vgq'
 /** Coordinator likeness ref (trailer doorway — not woods start). */
 const LIKENESS_REF_COORDINATOR = 'assets/039f6997-d936-4fb0-a1c3-ef1f6568c026.jpg'
 
@@ -56,10 +57,10 @@ function resolveContinuityStartJpg () {
 }
 
 const IMAGE_PROMPT = `Cast in this panel: CLAUDE.
-Night woods — medium-wide framing (camera backed up): end of facing-camera beat after regen #1 on editor master (timeline OUT 00:08:000). Claude smaller in frame — show moonlit path, trees, flashlight spill; not a tight face close-up. Canonical elderly Claude, olive-tan button work shirt, flashlight — match approved start a45ryucqpj1807l and video ut07. ${LIKENESS_POSITIVE} Lips readable for off-screen dog call. No moose, dog, or other performers in frame.`
+Night woods — medium-wide framing (camera backed up): end of facing-camera beat after regen #1 on editor master (timeline OUT 00:08:000). Claude smaller in frame — show moonlit path, trees, flashlight spill; not a tight face close-up. Canonical elderly Claude, olive-tan button work shirt, flashlight — match panel start still (${PANEL_START_PIN_DEFAULT}) and video ut07. ${LIKENESS_POSITIVE} Lips readable for off-screen dog call. No moose, dog, or other performers in frame.`
 
 const MOTION_IDENTITY_LED = `Exactly 4 seconds. Cast in this panel: CLAUDE only.
-EXT. NIGHT — EXTERIOR ONLY. Photoreal cinematic ONE locked continuous shot — BACKGROUND LOCK: same night woods, path, and light as the start still (approved regen #1 end — start asset a45ryucqpj1807l; editor OUT 00:08:000 on master d457). Do NOT cut to a mid-scene scrub plate or from-behind bush framing.
+EXT. NIGHT — EXTERIOR ONLY. Photoreal cinematic ONE locked continuous shot — BACKGROUND LOCK: same night woods, path, and light as the start still (approved regen #1 end — panel start asset ${process.env.SHOT_29_R2_START_ASSET?.trim() || PANEL_START_PIN_DEFAULT}; editor OUT 00:08:000 on master d457). Do NOT cut to a mid-scene scrub plate or from-behind bush framing.
 
 FRAMING: medium-wide / full shot — camera farther back than a close-up; Claude occupies roughly upper-third to half of frame height with woods and path visible; flashlight beam on ground readable. If the start plate is tight, ease to this wider composition without changing location or identity.
 
